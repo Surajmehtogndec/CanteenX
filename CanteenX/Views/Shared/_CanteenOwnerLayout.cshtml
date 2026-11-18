@@ -1,4 +1,9 @@
-﻿<!DOCTYPE html>
+﻿@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+@{
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -231,7 +236,7 @@
 
                         <div class="profile-details">
 
-                            <strong>
+                            <strong id="navbarProfileName">
                                 @(User.Identity?.Name ?? "Admin")
                             </strong>
 
@@ -252,8 +257,8 @@
                         <!-- Profile -->
                         <li>
                             <a class="dropdown-item"
-                               asp-controller="Admin"
-                               asp-action="UserProfile">
+                               asp-controller="CanteenOwner"
+                               asp-action="Profile">
 
                                 <i class="bi bi-person"></i>
 
@@ -327,6 +332,43 @@
     
     <!-- SweetAlert2 CDN (Agar pehle se nahi hai) -->
     <script src="~/lib\sweetalert2@11.js"> </script>
+    <script>
+    document.addEventListener("DOMContentLoaded", async function () {
+        try {
+            // MVC Controller ko call karein (ab yahan 401 error nahi aayega!)
+            const response = await fetch('/CanteenOwner/CanteenProfile');
+            
+            if (response.ok) {
+                const result = await response.json();
+                
+                // Agar controller ne success aur data bheja hai
+                if (result.success && result.data) {
+                    const profile = result.data;
+
+                    // 1. Image Update karein
+                    if (profile.imageUrl) {
+                        let apiBaseUrl = "@apiBaseUrl";
+                        const imgElement = document.getElementById("navbarProfileImg");
+
+                        // Agar URL mein pehle se http nahi hai, toh API ka port laga dein
+                        let finalUrl = profile.imageUrl.startsWith("http") 
+                                       ? profile.imageUrl 
+                                       // NOTE: Apna API ka sahi port yahan lagayein
+                                       : apiBaseUrl + profile.imageUrl; 
+                        imgElement.src = finalUrl;
+                    }
+
+                    // 2. Name Update karein (DTO mein 'canteenName' property use karein)
+                    if (profile.canteenName) {
+                        document.getElementById("navbarProfileName").textContent = profile.canteenName;
+                    }
+                }
+            }
+        } catch (error) {
+            console.error("Profile navbar load nahi ho payi:", error);
+        }
+    });
+</script>
 
     @if (TempData["LoginSuccess"] != null)
     {

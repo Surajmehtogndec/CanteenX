@@ -1,10 +1,10 @@
 ﻿@model CanteenX.Models.Home.HomePageViewModel
 @{
     ViewData["Title"] = "Home";
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
 }
 <link href="~/css/HomeView.css" rel="stylesheet" asp-append-version="true" />
-<!-- Google Font for Handwritten Text -->
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
+
 <!-- CANTEENX OFFERS CAROUSEL -->
 <div class="container mt-5 mb-5">
     <div id="canteenOffersCarousel" class="carousel slide canteen-carousel shadow-lg" data-bs-ride="carousel" data-bs-interval="4000">
@@ -22,7 +22,8 @@
             <!-- Slide 1: Hot Deal -->
             <div class="carousel-item active h-100">
                 <div class="carousel-img-wrap h-100 w-100">
-                    <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" class="d-block w-100 carousel-img" alt="Food Offer">
+
+                    <img src="img\crousalpic\crousalimage1.png" class="d-block w-100 carousel-img" alt="Food Offer">
                     <div class="carousel-gradient-overlay"></div>
                 </div>
                 <div class="carousel-caption d-flex align-items-center justify-content-start">
@@ -42,7 +43,7 @@
             <!-- Slide 2: New Arrival -->
             <div class="carousel-item h-100">
                 <div class="carousel-img-wrap h-100 w-100">
-                    <img src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" class="d-block w-100 carousel-img" alt="Pizza">
+                    <img src="img\crousalpic\crousalimage2.png" class="d-block w-100 carousel-img" alt="Pizza" style="object-fit: cover; height: 100%;">
                     <div class="carousel-gradient-overlay"></div>
                 </div>
                 <div class="carousel-caption d-flex align-items-center justify-content-start">
@@ -115,7 +116,7 @@
                 <!-- Dynamic Card -->
                 <div class="col-lg-4 col-md-6">
                     <div class="student-canteen-card theme-@themeColor">
-                        <div class="card-hero" style="background-image: url('https://localhost:7150@(canteen.ImageUrl)');">
+                        <div class="card-hero" style="background-image: url('@apiBaseUrl@(canteen.ImageUrl)');">
                             <div class="hero-overlay"></div>
                             <div class="hero-content">
                                 <div class="canteen-icon bg-@themeColor">
@@ -181,7 +182,7 @@
                 <div class="popular-item-card flex-shrink-0">
                     <div class="position-relative">
                         <!-- Dynamic Image -->
-                        <img src="https://localhost:7150@(string.IsNullOrEmpty(availableMenuItems.ImageUrl) ? "/uploads/items/default-food.png" : availableMenuItems.ImageUrl)"
+                        <img src="@apiBaseUrl@(string.IsNullOrEmpty(availableMenuItems.ImageUrl) ? "/uploads/items/default-food.png" : availableMenuItems.ImageUrl)"
                              alt="@availableMenuItems.ItemName"
                              class="w-100"
                              onerror="this.src='/images/default-food.png';">

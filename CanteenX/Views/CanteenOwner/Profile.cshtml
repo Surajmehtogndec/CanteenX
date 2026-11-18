@@ -1,0 +1,133 @@
+﻿@model CanteenX.Models.CanteenOwner.CanteenProfileDto
+
+@{
+    ViewData["Title"] = "My Profile";
+    Layout = "_CanteenOwnerLayout";
+
+    // API ka Base URL appsettings.json se nikalein
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
+}
+
+<div class="container-fluid py-4">
+    <div class="row">
+        <!-- Left Column: Profile Summary & Image -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm border-0 text-center">
+                <div class="card-body py-5">
+                    <div class="position-relative d-inline-block mb-3">
+                        <img id="profileImagePreview" 
+                             src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                             alt="Profile Image" 
+                             class="rounded-circle img-thumbnail" 
+                             style="width: 150px; height: 150px; object-fit: cover;" />
+                    </div>
+                    <h4 class="mb-1 fw-bold">@Model.CanteenName</h4>
+                    <p class="text-muted mb-2">Canteen Owner</p>
+                    
+                    @if (Model.IsActive)
+                    {
+                        <span class="badge bg-success px-3 py-2 rounded-pill">Active Status</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger px-3 py-2 rounded-pill">Inactive Status</span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Form Data -->
+        <div class="col-md-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <h5 class="fw-bold mb-0">Update Profile Details</h5>
+                </div>
+                <div class="card-body p-4">
+                    
+                    @if (TempData["SuccessMessage"] != null)
+                    {
+                        <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+                    }
+
+                    <form asp-action="UpdateProfile" asp-controller="CanteenOwner" method="post" enctype="multipart/form-data">
+                        <!-- Hidden fields -->
+                        <input type="hidden" asp-for="CanteenId" />
+                        <input type="hidden" asp-for="Id" />
+                        
+                        <!-- Hidden field for existing image URL so it doesn't get lost on update -->
+                        <input type="hidden" asp-for="ImageUrl" id="hiddenImageUrl" />
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Canteen Name</label>
+                                <!-- asp-for automatically value fill kar dega -->
+                                <input type="text" asp-for="CanteenName" class="form-control" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Phone Number</label>
+                                <input type="text" asp-for="PhoneNumber" class="form-control" required />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Email Address</label>
+                            <input type="email" asp-for="Email" class="form-control bg-light" readonly />
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Update Profile Picture</label>
+                            <input type="file" name="NewProfileImage" id="imageUpload" class="form-control" accept="image/*" />
+                        </div>
+
+                        <div class="text-end mt-4">
+                            <button type="submit" class="btn btn-primary px-4 shadow-sm">
+                                <i class="bi bi-save me-1"></i> Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // MVC ne jo image URL bheja hai usko get karein
+            let dbImageUrl = document.getElementById('hiddenImageUrl').value;
+            
+            if (dbImageUrl && dbImageUrl.trim() !== '') {
+                let apiBaseUrl = "@apiBaseUrl";
+                const imgElement = document.getElementById('profileImagePreview');
+
+                // 1. Backslash (\) ko Forward slash (/) mein badlein
+                let imagePath = dbImageUrl.replace(/\\/g, '/');
+
+                // 2. Ensure karein ki path ke shuru mein '/' ho (agar http nahi hai)
+                if (!imagePath.startsWith("http") && !imagePath.startsWith("/")) {
+                    imagePath = "/" + imagePath;
+                }
+
+                // 3. Final URL banayein
+                let finalUrl = imagePath.startsWith("http")
+                    ? imagePath
+                    : apiBaseUrl + imagePath;
+                    
+                imgElement.src = finalUrl;
+            }
+        });
+
+        // Nayi image select karne par Local Preview
+        document.getElementById('imageUpload').addEventListener('change', function (event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    document.getElementById('profileImagePreview').src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+    </script>
+}

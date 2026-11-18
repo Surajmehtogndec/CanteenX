@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "All Menu";
     int delayIndex = 0; // Animation delay ke liye variable
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
 }
 <link href="~/css/HomeView.css" rel="stylesheet" asp-append-version="true" />
 
@@ -36,7 +37,7 @@
                 <div class="col-12 col-sm-6 col-md-4 col-lg-3 menu-item-container animate-fade-up" style="animation-delay: @(delay)s;">
                     <div class="premium-menu-card">
                         <div class="card-img-wrapper">
-                            <img src="https://localhost:7150@(string.IsNullOrEmpty(item.ImageUrl) ? "/uploads/items/default-food.png" : item.ImageUrl)" 
+                            <img src="@apiBaseUrl@(string.IsNullOrEmpty(item.ImageUrl) ? "/uploads/items/default-food.png" : item.ImageUrl)" 
                                  alt="@item.ItemName" 
                                  loading="lazy"
                                  onerror="this.src='/images/default-food.png';">
