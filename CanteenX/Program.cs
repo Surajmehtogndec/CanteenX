@@ -1,6 +1,8 @@
 using CanteenX.Service.CanteenOwner;
 using CanteenX.Service.Home;
 using CanteenX.Service.Interface;
+using CanteenX.Service.Orders;
+using CanteenX.Service.Payments;
 using CanteenX.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -78,6 +80,8 @@ builder.Services.AddDistributedMemoryCache();
 builder.Services.AddScoped<IHomeService, HomeService>();
 builder.Services.AddScoped<ICanteenOwnerService, CanteenOwnerService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
 
 builder.Services.AddSession(options =>
 {

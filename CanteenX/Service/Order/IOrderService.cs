@@ -1,0 +1,12 @@
+﻿using CanteenX.Models.Orders;
+
+namespace CanteenX.Service.Orders
+{
+    public interface IOrderService
+    {
+        Task<ApiResponse<OrderResponseDto>> CreateOrderAsync(CheckoutRequestDto request, string token, CancellationToken cancellationToken = default);
+        Task<ApiResponse<OrderDetailsResponseDto>> GetOrderByIdAsync(int orderId, string token, CancellationToken cancellationToken = default);
+        Task<ApiResponse<List<OrderResponseDto>>> GetMyOrdersAsync(string token, CancellationToken cancellationToken = default);
+        Task<ApiResponse<object>> CancelOrderAsync(int orderId, string token, CancellationToken cancellationToken = default);
+    }
+}

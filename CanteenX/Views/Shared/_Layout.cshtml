@@ -386,7 +386,7 @@
                 <li><a asp-controller="Home" asp-action="Index" class="@(currentController == "Home" && currentAction=="Index" ? "active" : "")">Home</a></li>
                 <li><a asp-controller="Home" asp-action="Menus" class="@(currentController == "Home" && currentAction == "Menus" ? "active" : "")">Menu</a></li>
                 <li><a asp-controller="Offers" asp-action="Index" class="@(currentController == "Offers" ? "active" : "")">Offers</a></li>
-                <li><a asp-controller="Orders" asp-action="Index" class="@(currentController == "Orders" ? "active" : "")">My Orders</a></li>
+                <li><a asp-controller="Orders" asp-action="Index" class="@(currentController == "Home" && currentAction=="MyOrders" ? "active" : "")">My Orders</a></li>
             </ul>
 
             <!-- Right Actions -->

@@ -1,0 +1,143 @@
+﻿@model CanteenX.Models.Orders.OrderDetailsResponseDto
+@{
+    ViewData["Title"] = $"Order #{Model.OrderId}";
+}
+
+<style>
+    body { background-color: #f8f9fa; }
+
+    .order-card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 24px;
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.03);
+        margin-bottom: 20px;
+    }
+
+    .status-badge {
+        font-size: 0.85rem;
+        padding: 6px 14px;
+        border-radius: 50px;
+        font-weight: 600;
+    }
+
+    .canteen-header {
+        border-bottom: 1px dashed #e9ecef;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+    }
+
+    .item-row {
+        padding: 10px 0;
+        border-bottom: 1px solid #f1f3f5;
+    }
+
+    .item-row:last-child {
+        border-bottom: none;
+    }
+</style>
+
+<div class="container mt-4 mb-5" style="max-width: 850px;">
+    <!-- Top Navigation -->
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="d-flex align-items-center">
+            <a asp-controller="Order" asp-action="MyOrders" class="text-dark me-3 fs-4">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div>
+                <h3 class="fw-bold mb-0">Order #@Model.OrderId</h3>
+                <small class="text-muted">
+                    Placed on @Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                </small>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <span class="status-badge @(Model.PaymentStatus == "Paid" ? "bg-success-subtle text-success" : "bg-warning-subtle text-dark")">
+                <i class="bi bi-credit-card me-1"></i> @Model.PaymentStatus
+            </span>
+            <span class="status-badge @(Model.OrderStatus == "Confirmed" ? "bg-primary-subtle text-primary" : Model.OrderStatus == "Cancelled" ? "bg-danger-subtle text-danger" : "bg-secondary-subtle text-dark")">
+                @Model.OrderStatus
+            </span>
+        </div>
+    </div>
+
+    <!-- Payment Confirmation Banner -->
+    @if (Model.PaymentStatus == "Paid")
+    {
+        <div class="alert alert-success border-0 rounded-4 d-flex align-items-center mb-4 shadow-sm">
+            <i class="bi bi-check-circle-fill fs-4 me-3"></i>
+            <div>
+                <h6 class="fw-bold mb-0">Order Confirmed!</h6>
+                <small>Your payment was verified and your order has been sent to the canteen.</small>
+            </div>
+        </div>
+    }
+
+    <!-- Canteen-wise Order Breakdown -->
+    @foreach (var canteenOrder in Model.CanteenOrders)
+    {
+        <div class="order-card">
+            <div class="canteen-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-shop text-danger me-2"></i>@canteenOrder.CanteenName
+                    </h5>
+                    <small class="text-muted">Token / Canteen Order #@canteenOrder.CanteenOrderId</small>
+                </div>
+                <span class="badge bg-light text-dark border px-3 py-2 rounded-pill">
+                    @canteenOrder.OrderStatus
+                </span>
+            </div>
+
+            <!-- Items List -->
+            <div>
+                @foreach (var item in canteenOrder.Items)
+                {
+                    <div class="item-row d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold text-dark">@item.ItemName</div>
+                            <small class="text-muted">₹@item.UnitPrice × @item.Quantity</small>
+                        </div>
+                        <div class="fw-bold text-dark">₹@item.SubTotal</div>
+                    </div>
+                }
+            </div>
+
+            <!-- Canteen Subtotal -->
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                <span class="text-muted fw-semibold">Canteen Subtotal</span>
+                <span class="fw-bold text-dark">₹@canteenOrder.SubTotal</span>
+            </div>
+        </div>
+    }
+
+    <!-- Grand Total & Actions -->
+    <div class="order-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="fs-5 fw-bold text-dark">Grand Total</span>
+            <span class="fs-4 fw-bold text-success">₹@Model.TotalAmount</span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
+            @if (Model.OrderStatus == "Pending" && Model.PaymentStatus == "Pending")
+            {
+                <form asp-controller="Order" asp-action="Cancel" asp-route-id="@Model.OrderId" method="post"
+                      onsubmit="return confirm('Are you sure you want to cancel this order?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-danger rounded-pill px-4 fw-semibold">
+                        Cancel Order
+                    </button>
+                </form>
+            }
+
+            <a asp-controller="Order" asp-action="MyOrders" class="btn btn-outline-dark rounded-pill px-4 fw-semibold">
+                View All Orders
+            </a>
+            <a asp-controller="Home" asp-action="Menus" class="btn btn-danger rounded-pill px-4 fw-semibold" style="background-color: #ff3b30; border: none;">
+                Order More
+            </a>
+        </div>
+    </div>
+</div>

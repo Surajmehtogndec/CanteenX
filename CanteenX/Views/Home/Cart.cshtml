@@ -127,6 +127,7 @@
 </div>
 
 @section Scripts {
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             renderCart();
@@ -203,15 +204,171 @@
                 renderCart(); // UI wapas draw karo
             }
         }
+                async function proceedToCheckout() {
+            let cart = JSON.parse(localStorage.getItem('canteenX_cart')) || [];
 
-        function proceedToCheckout() {
-            // Yahan hum aage chalkar order place karne ka logic (API Call) likhenge
-            Swal.fire({
-                title: 'Order Ready!',
-                text: 'Redirecting to payment/checkout...',
-                icon: 'success',
-                confirmButtonColor: '#ff3b30'
+            if (cart.length === 0) {
+                Swal.fire('Empty Cart', 'Please add items before checkout.', 'warning');
+                return;
+            }
+
+            const checkoutBtn = document.querySelector('.checkout-btn');
+            checkoutBtn.disabled = true;
+            checkoutBtn.innerText = 'Creating Order...';
+
+            const payload = {
+                items: cart.map(item => ({
+                    menuItemId: parseInt(item.id, 10),
+                    quantity: parseInt(item.quantity, 10)
+                }))
+            };
+
+            try {
+                // 1. Order Create karein
+                const orderResponse = await fetch('/Order/Checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (orderResponse.status === 401 || orderResponse.redirected) {
+                    window.location.href = '/Account/Login';
+                    return;
+                }
+
+                const orderResult = await orderResponse.json();
+
+                if (!orderResponse.ok || !orderResult.success) {
+                    Swal.fire('Checkout Failed', orderResult.message || 'Unable to create order.', 'error');
+                    resetCheckoutButton(checkoutBtn);
+                    return;
+                }
+
+                const orderId = orderResult.data.orderId;
+
+                // 2. Razorpay Order Create karein
+                checkoutBtn.innerText = 'Opening Payment...';
+                await initiateRazorpayPayment(orderId, checkoutBtn);
+
+            } catch (error) {
+                console.error('Checkout error:', error);
+                Swal.fire('Error', 'Something went wrong while processing your order.', 'error');
+                resetCheckoutButton(checkoutBtn);
+            }
+        }
+
+        async function initiateRazorpayPayment(orderId, checkoutBtn) {
+            const payResponse = await fetch('/Payment/Create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId: orderId })
             });
+
+            if (payResponse.status === 401 || payResponse.redirected) {
+                window.location.href = '/Account/Login';
+                return;
+            }
+
+            const payResult = await payResponse.json();
+
+            if (!payResponse.ok || !payResult.success || !payResult.data) {
+                Swal.fire('Payment Error', payResult.message || 'Could not start payment.', 'error');
+                resetCheckoutButton(checkoutBtn);
+                return;
+            }
+
+            const payData = payResult.data;
+
+            // 3. Razorpay Popup Configure karein
+            const options = {
+                key: payData.razorpayKeyId,
+                amount: payData.amount, // Already in paise
+                currency: payData.currency || 'INR',
+                name: 'CanteenX',
+                description: `Order #${orderId}`,
+                order_id: payData.razorPayOrderId || payData.razorpayOrderId,
+                theme: {
+                    color: '#ff3b30'
+                },
+                handler: async function (rzpResponse) {
+                    // 4. Payment success -> Server par signature verify karein
+                    await verifyRazorpayPayment({
+                        orderId: orderId,
+                        razorPayOrderId: rzpResponse.razorpay_order_id,
+                        razorpayPaymentId: rzpResponse.razorpay_payment_id,
+                        razorpaySignature: rzpResponse.razorpay_signature
+                    }, checkoutBtn);
+                },
+                modal: {
+                    ondismiss: function () {
+                        resetCheckoutButton(checkoutBtn);
+                        Swal.fire({
+                            title: 'Payment Cancelled',
+                            text: `Order #${orderId} is saved as Pending. You can complete payment anytime.`,
+                            icon: 'info',
+                            confirmButtonColor: '#ff3b30'
+                        });
+                    }
+                }
+            };
+
+            const rzp = new Razorpay(options);
+
+            rzp.on('payment.failed', function (response) {
+                resetCheckoutButton(checkoutBtn);
+                Swal.fire('Payment Failed', response.error.description || 'Transaction failed.', 'error');
+            });
+
+            rzp.open();
+        }
+
+        async function verifyRazorpayPayment(verificationData, checkoutBtn) {
+            Swal.fire({
+                title: 'Verifying Payment...',
+                text: 'Please wait, do not close this window.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const verifyResponse = await fetch('/Payment/Verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(verificationData)
+                });
+
+                const verifyResult = await verifyResponse.json();
+
+                if (verifyResponse.ok && verifyResult.success) {
+                    // Payment verified -> Ab cart clear karein
+                    localStorage.removeItem('canteenX_cart');
+                    if (typeof updateCartUI === 'function') {
+                        updateCartUI();
+                    }
+
+                    Swal.fire({
+                        title: 'Payment Successful!',
+                        text: `Order #${verificationData.orderId} is confirmed!`,
+                        icon: 'success',
+                        confirmButtonColor: '#ff3b30'
+                    }).then(() => {
+                        window.location.href = `/Order/Details/${verificationData.orderId}`;
+                    });
+                } else {
+                    resetCheckoutButton(checkoutBtn);
+                    Swal.fire('Verification Failed', verifyResult.message || 'Could not verify payment.', 'error');
+                }
+            } catch (error) {
+                console.error('Verification error:', error);
+                resetCheckoutButton(checkoutBtn);
+                Swal.fire('Error', 'Payment verification failed due to a network error.', 'error');
+            }
+        }
+
+        function resetCheckoutButton(btn) {
+            if (!btn) return;
+            btn.disabled = false;
+            btn.innerText = 'Proceed to Pay';
         }
     </script>
 }

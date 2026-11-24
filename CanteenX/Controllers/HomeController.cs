@@ -18,6 +18,7 @@ namespace CanteenX.Controllers
         }
         public IActionResult Cart() => View();
         public IActionResult Login() => View();
+        public IActionResult MyOrders() => View();
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
             {
