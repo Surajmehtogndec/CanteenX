@@ -1,0 +1,230 @@
+﻿@model List<CanteenX.Models.Orders.OrderDetailsResponseDto>
+
+@{
+    ViewData["Title"] = "My Orders";
+    var orders = Model ?? new List<CanteenX.Models.Orders.OrderDetailsResponseDto>();
+
+    string GetStatusClass(string? status) => (status ?? "").ToLowerInvariant() switch
+    {
+        "confirmed" => "cx-badge-confirmed",
+        "preparing" => "cx-badge-preparing",
+        "ready" => "cx-badge-ready",
+        "completed" or "delivered" => "cx-badge-completed",
+        "cancelled" => "cx-badge-cancelled",
+        _ => "cx-badge-pending"
+    };
+}
+
+
+<div class="cx-orders-page">
+    <div class="container cx-container">
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm mb-3" role="alert">
+                @TempData["SuccessMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-3" role="alert">
+                @TempData["ErrorMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        <!-- Compact Header + Inline Search -->
+        <div class="cx-page-header">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-4 d-flex align-items-center justify-content-between justify-content-md-start gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <h1 class="cx-title">My Orders</h1>
+                        <span class="cx-count-pill">@orders.Count</span>
+                    </div>
+                    <a asp-controller="Home" asp-action="Index" class="d-md-none text-decoration-none fw-semibold" style="color:#d92626; font-size:0.84rem;">
+                        <i class="fas fa-plus me-1"></i>Order More
+                    </a>
+                </div>
+
+                @if (orders.Any())
+                {
+                    <div class="col-12 col-md-5">
+                        <div class="cx-search-wrap">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="orderSearchInput" class="cx-search-input"
+                                   placeholder="Search canteen, dish, or #Order ID..." />
+                        </div>
+                    </div>
+                }
+
+                <div class="col-md-3 d-none d-md-flex justify-content-end">
+                    <a asp-controller="Home" asp-action="Index" class="text-decoration-none fw-semibold" style="color:#d92626; font-size:0.88rem;">
+                        <i class="fas fa-plus me-1"></i>Order More Food
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Orders Grid -->
+        @if (!orders.Any())
+        {
+            <div class="cx-empty-card">
+                <div class="cx-empty-icon">
+                    <i class="fas fa-shopping-bag"></i>
+                </div>
+                <h4 class="fw-bold text-dark mb-1">No orders yet</h4>
+                <p class="text-muted mb-4" style="font-size:0.9rem;">
+                    You haven't placed any orders yet.
+                </p>
+                <a asp-controller="Home" asp-action="Index" class="cx-btn-details px-4 py-2">
+                    Explore Canteens
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3" id="ordersListContainer">
+                @foreach (var order in orders)
+                {
+                    var istTime = order.CreatedAt.AddHours(5).AddMinutes(30);
+                    var canteenOrders = order.CanteenOrders ?? new List<CanteenX.Models.Orders.CanteenOrderResponseDto>();
+                    var canteenTitle = canteenOrders.Any()
+                        ? string.Join(" • ", canteenOrders.Select(c => c.CanteenName).Distinct())
+                        : "Campus Canteen";
+
+                    var allItems = canteenOrders
+                        .SelectMany(c => c.Items ?? new List<CanteenX.Models.Orders.OrderItemResponseDto>())
+                        .ToList();
+
+                    var previewItems = allItems.Take(2).Select(i => $"{i.Quantity}× {i.ItemName}");
+                    var summaryText = allItems.Any()
+                        ? string.Join(", ", previewItems)
+                        : "Order items summary";
+                    var extraCount = allItems.Count > 2 ? allItems.Count - 2 : 0;
+
+                    var fullItemsSearch = string.Join(" ", allItems.Select(i => i.ItemName));
+                    var searchIndex = $"{order.OrderId} {canteenTitle} {fullItemsSearch} {order.OrderStatus}".ToLowerInvariant();
+                    var canCancel = string.Equals(order.OrderStatus, "Pending", StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(order.PaymentStatus, "Pending", StringComparison.OrdinalIgnoreCase);
+
+                    <div class="col-12 col-md-6 cx-order-col" data-search="@searchIndex">
+                        <div class="cx-order-card h-100 d-flex flex-column">
+                            <!-- Top Strip -->
+                            <div class="cx-card-top">
+                                <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0;">
+                                    <div class="cx-canteen-icon">
+                                        <i class="fas fa-utensils"></i>
+                                    </div>
+                                    <div class="cx-title-wrap">
+                                        <h5 class="cx-canteen-title" title="@canteenTitle">@canteenTitle</h5>
+                                        <div class="cx-order-meta">
+                                            #@order.OrderId &bull; @istTime.ToString("dd MMM yyyy, hh:mm tt")
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    <span class="cx-status-badge @GetStatusClass(order.OrderStatus)">
+                                        <span class="cx-status-dot"></span>
+                                        @order.OrderStatus
+                                    </span>
+
+                                    <form asp-controller="Order" asp-action="Delete" asp-route-id="@order.OrderId" method="post"
+                                          onsubmit="return confirm('Are you sure you want to delete Order #@order.OrderId?');"
+                                          class="m-0 d-inline-flex">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="cx-btn-delete-icon" title="Delete Order" aria-label="Delete Order">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- 1-Line Item Summary -->
+                            <div class="cx-summary-body">
+                                <div class="cx-items-line" title="@string.Join(", ", allItems.Select(i => $"{i.Quantity}× {i.ItemName}"))">
+                                    @summaryText
+                                </div>
+                                @if (extraCount > 0)
+                                {
+                                    <span class="cx-more-pill">+@extraCount more</span>
+                                }
+                            </div>
+
+                            <!-- Compact Footer -->
+                            <div class="cx-card-footer mt-auto">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="cx-total-value">₹@order.TotalAmount</span>
+                                    @if (string.Equals(order.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="cx-pay-tag cx-pay-paid">Paid</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="cx-pay-tag cx-pay-unpaid">Payment @order.PaymentStatus</span>
+                                    }
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (canCancel)
+                                    {
+                                        <form asp-controller="Order" asp-action="Cancel" asp-route-id="@order.OrderId" method="post"
+                                              onsubmit="return confirm('Are you sure you want to cancel Order #@order.OrderId?');"
+                                              class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="cx-btn-cancel">Cancel</button>
+                                        </form>
+                                    }
+
+                                    <a asp-controller="Order" asp-action="Details" asp-route-id="@order.OrderId" class="cx-btn-details">
+                                        Details
+                                        <i class="fas fa-chevron-right" style="font-size: 0.72rem;"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- No Search Match State -->
+            <div id="noSearchMatch" class="cx-empty-card d-none mt-3">
+                <h5 class="fw-bold text-dark mb-1">No matching orders found</h5>
+                <p class="text-muted mb-0" style="font-size:0.9rem;">
+                    Try searching with a different canteen, dish, or order ID.
+                </p>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const searchInput = document.getElementById('orderSearchInput');
+            const orderCols = document.querySelectorAll('.cx-order-col');
+            const noMatchBox = document.getElementById('noSearchMatch');
+
+            if (!searchInput || !orderCols.length) return;
+
+            searchInput.addEventListener('input', function () {
+                const query = this.value.trim().toLowerCase();
+                let visibleCount = 0;
+
+                orderCols.forEach(col => {
+                    const text = col.getAttribute('data-search') || '';
+                    const matches = !query || text.includes(query);
+
+                    col.classList.toggle('d-none', !matches);
+                    if (matches) visibleCount++;
+                });
+
+                if (noMatchBox) {
+                    noMatchBox.classList.toggle('d-none', visibleCount > 0);
+                }
+            });
+        })();
+    </script>
+}

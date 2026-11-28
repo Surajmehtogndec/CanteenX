@@ -3,10 +3,8 @@ using CanteenX.Service.CanteenOwner;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace CanteenX.Controllers
 {
@@ -16,32 +14,36 @@ namespace CanteenX.Controllers
         private readonly ICanteenOwnerService _canteenOwnerService;
         private readonly ILogger<CanteenOwnerController> _logger;
 
-        public CanteenOwnerController(ICanteenOwnerService canteenOwnerService,ILogger<CanteenOwnerController> logger)
+        public CanteenOwnerController(ICanteenOwnerService canteenOwnerService, ILogger<CanteenOwnerController> logger)
         {
             _canteenOwnerService = canteenOwnerService;
             _logger = logger;
         }
 
-      
-        public async Task<IActionResult> Profile( CancellationToken cancellationToken)
+        private string GetAccessToken() =>
+            HttpContext.Items["CanteenX_NewJwt"] as string ?? Request.Cookies["jwt_token"] ?? string.Empty;
+
+        public IActionResult CanteenOwnerDashboard() => View();
+        public IActionResult CanteenOwnerAccounts() => View();
+
+        [HttpGet]
+        public async Task<IActionResult> Profile(CancellationToken cancellationToken)
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-            var token = Request.Cookies["jwt_token"] ?? "";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var token = GetAccessToken();
 
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+                return RedirectToAction("Login", "Account");
 
-            var profiledata = await _canteenOwnerService.GetCanteenProfileDataAsync(userId,token,cancellationToken);
-            if(profiledata == null)
+            var profileData = await _canteenOwnerService.GetCanteenProfileDataAsync(userId, token, cancellationToken);
+            if (profileData == null)
             {
                 TempData["ErrorMessage"] = "Could not retrieve profile data.";
                 return View(new CanteenProfileDto());
             }
-            return View(profiledata);
-        }
-       
 
-        public IActionResult CanteenOwnerDashboard() => View();
-        public IActionResult CanteenOwnerAccounts() => View();
-      
+            return View(profileData);
+        }
 
         [HttpGet]
         public async Task<IActionResult> Logout()
@@ -49,7 +51,14 @@ namespace CanteenX.Controllers
             var refreshToken = Request.Cookies["refresh_token"];
             if (!string.IsNullOrEmpty(refreshToken))
             {
-                await _canteenOwnerService.RevokeTokenAsync(refreshToken);
+                try
+                {
+                    await _canteenOwnerService.RevokeTokenAsync(refreshToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not revoke token during CanteenOwner logout.");
+                }
             }
 
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -57,57 +66,46 @@ namespace CanteenX.Controllers
             Response.Cookies.Delete("jwt_token");
             Response.Cookies.Delete("refresh_token");
             return RedirectToAction("Index", "Home");
-
         }
 
         [HttpGet]
         public async Task<IActionResult> AddMenuItem()
         {
-            // Logged in user ki ID nikalna (agar zarurat ho)
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-            // 1. Cookie se JWT token nikalna
-            var token = Request.Cookies["jwt_token"] ?? "";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var token = GetAccessToken();
+
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+                return RedirectToAction("Login", "Account");
+
             int canteenIdFromService = await _canteenOwnerService.GetCanteenIdByUserIdAsync(userId, token);
-            // Service call karke CanteenId lana
-            //int canteenId = await _canteenOwnerService.GetCanteenIdByUserIdAsync(userId);
 
             if (canteenIdFromService > 0)
             {
-                // Agar CanteenId mil gayi, toh Model mein daal kar View ko bhej dein
-                var model = new AddMenuItems
-                {
-                    CanteenId = canteenIdFromService
-                };
-                return View(model);
+                return View(new AddMenuItems { CanteenId = canteenIdFromService });
             }
 
-            // Agar CanteenId nahi mili (0 aayi)
             TempData["ErrorMessage"] = "Could not find your canteen details.";
             return View(new AddMenuItems());
         }
-
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddMenuItem(AddMenuItems model, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
-            {
                 return View(model);
-            }
-            // 1. POST request mein Token nikalna zaroori hai
-            var token = Request.Cookies["jwt_token"] ?? "";
-            var result = await _canteenOwnerService.AddMenuItemAsync(model,cancellationToken);
+
+            var result = await _canteenOwnerService.AddMenuItemAsync(model, cancellationToken);
             if (result == null || !result.Success)
             {
-                TempData["ErrorMessage"] = "Menu item could not be added. Please try again.";
+                TempData["ErrorMessage"] = result?.Message ?? "Menu item could not be added. Please try again.";
                 return View(model);
             }
+
             ModelState.Clear();
             TempData["SuccessMessage"] = "Menu item added successfully!";
-            return RedirectToAction("AddMenuItem");
+            return RedirectToAction(nameof(AddMenuItem));
         }
-
 
         [HttpGet]
         public async Task<IActionResult> CanteenProfile(CancellationToken cancellationToken)
@@ -116,32 +114,23 @@ namespace CanteenX.Controllers
             {
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (string.IsNullOrEmpty(userId))
-                {
                     return Json(new { success = false, message = "User not logged in." });
-                }
-                var token = Request.Cookies["jwt_token"] ?? "";
 
+                var token = GetAccessToken();
                 if (string.IsNullOrEmpty(token))
-                {
                     return Json(new { success = false, message = "Authentication token missing." });
-                }
 
-                var canteenProfile = await _canteenOwnerService.GetCanteenProfileDataAsync(userId,token, cancellationToken);
+                var canteenProfile = await _canteenOwnerService.GetCanteenProfileDataAsync(userId, token, cancellationToken);
                 if (canteenProfile == null)
-                {
                     return Json(new { success = false, message = "Profile not found from API." });
-                }
+
                 return Json(new { success = true, data = canteenProfile });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = "Error: " + ex.Message });
+                _logger.LogError(ex, "Error loading CanteenProfile JSON.");
+                return Json(new { success = false, message = "Failed to load canteen profile." });
             }
-
-
-
-
         }
-
     }
 }

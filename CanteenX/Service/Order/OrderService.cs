@@ -61,12 +61,12 @@ namespace CanteenX.Service.Orders
 
 
         // 3. GET: api/orders/my-orders
-        public async Task<ApiResponse<List<OrderResponseDto>>> GetMyOrdersAsync(
+        public async Task<ApiResponse<List<OrderDetailsResponseDto>>> GetMyOrdersAsync(
             string token, CancellationToken cancellationToken = default)
         {
             var client = CreateAuthorizedClient(token);
             var response = await client.GetAsync("api/orders/my-orders", cancellationToken);
-            return await ReadApiResponseAsync<List<OrderResponseDto>>(response, cancellationToken);
+            return await ReadApiResponseAsync<List<OrderDetailsResponseDto>>(response, cancellationToken);
         }
 
         // 4. PATCH: api/orders/{orderId}/cancel

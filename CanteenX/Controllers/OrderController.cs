@@ -50,7 +50,7 @@ namespace CanteenX.Controllers
             if (!result.Success)
                 TempData["ErrorMessage"] = result.Message;
 
-            return View(result.Data ?? new List<OrderResponseDto>());
+            return View(result.Data ?? new List<OrderDetailsResponseDto>());
         }
 
         // 3. Single Order ki full details (Canteen-wise items)

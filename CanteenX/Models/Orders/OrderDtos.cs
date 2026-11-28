@@ -39,6 +39,7 @@
         public string OrderStatus { get; set; } = string.Empty;
         public string PaymentStatus { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        public DateTime? EstimatedReadyAt { get; set; }
         public List<CanteenOrderResponseDto> CanteenOrders { get; set; } = new();
     }
 
@@ -49,6 +50,7 @@
         public string CanteenName { get; set; } = string.Empty;
         public string SubTotal { get; set; } = "0.00";
         public string OrderStatus { get; set; } = string.Empty;
+        public DateTime? EstimatedReadyAt { get; set; }
         public List<OrderItemResponseDto> Items { get; set; } = new();
     }
 

@@ -5,10 +5,113 @@
 }
 <link href="~/css/HomeView.css" rel="stylesheet" asp-append-version="true" />
 
-<!-- CANTEENX OFFERS CAROUSEL -->
-<div class="container mt-5 mb-5">
-    <div id="canteenOffersCarousel" class="carousel slide canteen-carousel shadow-lg" data-bs-ride="carousel" data-bs-interval="4000">
-        
+<style>
+    /* GNDEC College Identity Badge on Hero Carousel */
+    .gndec-campus-badge {
+        position: absolute;
+        top: 18px;
+        right: 22px;
+        z-index: 15;
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        padding: 8px 16px 8px 10px;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(16px) saturate(160%);
+        -webkit-backdrop-filter: blur(16px) saturate(160%);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+        pointer-events: none;
+    }
+
+    .gndec-logo-img {
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 3px;
+        flex-shrink: 0;
+    }
+
+    .gndec-logo-fallback {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #e8281a;
+        color: #ffffff;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+
+    .gndec-badge-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+        text-align: left;
+    }
+
+    .gndec-college-title {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #ffffff;
+        letter-spacing: 0.1px;
+    }
+
+    .gndec-college-sub {
+        font-size: 0.69rem;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.82);
+        margin-top: 2px;
+    }
+
+    @@media (max-width: 767.98px) {
+        .gndec-campus-badge {
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            padding: 7px 12px;
+        }
+
+        .gndec-logo-img,
+        .gndec-logo-fallback {
+            width: 32px;
+            height: 32px;
+        }
+
+        .gndec-college-title {
+            font-size: 0.74rem;
+        }
+
+        .gndec-college-sub {
+            font-size: 0.63rem;
+        }
+    }
+</style>
+
+<!-- CANTEENX GNDEC HERO CAROUSEL -->
+<div class="container mt-4 mb-5">
+    <div id="canteenOffersCarousel" class="carousel slide canteen-carousel shadow-lg position-relative" data-bs-ride="carousel" data-bs-interval="4000">
+
+        <!-- Permanent GNDEC College Logo & Name Overlay -->
+        <div class="gndec-campus-badge">
+            <img src="~/img/gndec.jpg" 
+           
+                 alt="GNDEC Ludhiana Logo"
+                 class="gndec-logo-img"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+            <span class="gndec-logo-fallback" style="display: none;">
+                <i class="fa-solid fa-building-columns"></i>
+            </span>
+            <div class="gndec-badge-text">
+                <span class="gndec-college-title">Guru Nanak Dev Engineering College</span>
+                <span class="gndec-college-sub">Ludhiana &bull; Official Smart Canteen Portal</span>
+            </div>
+        </div>
+
         <!-- Custom Indicators -->
         <div class="carousel-indicators custom-indicators">
             <button type="button" data-bs-target="#canteenOffersCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
@@ -18,63 +121,62 @@
 
         <!-- Carousel Inner -->
         <div class="carousel-inner h-100">
-            
-            <!-- Slide 1: Hot Deal -->
+
+            <!-- Slide 1: Campus Queue-Free Ordering -->
             <div class="carousel-item active h-100">
                 <div class="carousel-img-wrap h-100 w-100">
-
-                    <img src="img\crousalpic\crousalimage1.png" class="d-block w-100 carousel-img" alt="Food Offer">
+                    <img src="~/img/crousalpic/crousalimage1.png" class="d-block w-100 carousel-img" alt="GNDEC Campus Canteen">
                     <div class="carousel-gradient-overlay"></div>
                 </div>
                 <div class="carousel-caption d-flex align-items-center justify-content-start">
                     <div class="glass-card text-start">
                         <span class="badge bg-canteen-red mb-3 px-3 py-2 rounded-pill fw-bold fs-6">
-                            <i class="fa-solid fa-fire me-1"></i> Hot Deal
+                            <i class="fa-solid fa-fire me-1"></i> GNDEC Campus Special
                         </span>
-                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Mega Combo<br>Festival</h2>
-                        <p class="text-white-50 fs-5 mb-4">Get up to 40% off on all student combos today from Canteen A!</p>
-                        <a href="#" class="btn btn-light btn-lg rounded-pill fw-bold px-4 text-dark-blue hover-scale">
-                            Grab Now <i class="fa-solid fa-arrow-right ms-2"></i>
+                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Skip the Break<br>Canteen Queue</h2>
+                        <p class="text-white-50 fs-5 mb-4">Pre-order hot meals &amp; student combos across GNDEC canteens in seconds.</p>
+                        <a asp-controller="Home" asp-action="Menus" class="btn btn-light btn-lg rounded-pill fw-bold px-4 text-dark-blue hover-scale">
+                            Explore Menu <i class="fa-solid fa-arrow-right ms-2"></i>
                         </a>
                     </div>
                 </div>
             </div>
 
-            <!-- Slide 2: New Arrival -->
+            <!-- Slide 2: Blue Berry Cafe Spotlight -->
             <div class="carousel-item h-100">
                 <div class="carousel-img-wrap h-100 w-100">
-                    <img src="img\crousalpic\crousalimage2.png" class="d-block w-100 carousel-img" alt="Pizza" style="object-fit: cover; height: 100%;">
+                    <img src="~/img/crousalpic/crousalimage2.png" class="d-block w-100 carousel-img" alt="Blue Berry Cafe GNDEC" style="object-fit: cover; height: 100%;">
                     <div class="carousel-gradient-overlay"></div>
                 </div>
                 <div class="carousel-caption d-flex align-items-center justify-content-start">
                     <div class="glass-card text-start">
                         <span class="badge bg-warning text-dark mb-3 px-3 py-2 rounded-pill fw-bold fs-6">
-                            <i class="fa-solid fa-star me-1"></i> New Menu
+                            <i class="fa-solid fa-star me-1"></i> Campus Favourite
                         </span>
-                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Cheesy Italian<br>Delight</h2>
-                        <p class="text-white-50 fs-5 mb-4">Try our newly launched wood-fired pizzas at Canteen B.</p>
-                        <a href="#" class="btn btn-canteen-red btn-lg rounded-pill fw-bold px-4 text-white hover-scale">
-                            Order Pizza <i class="fa-solid fa-arrow-right ms-2"></i>
+                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Blue Berry Cafe<br>Now Online</h2>
+                        <p class="text-white-50 fs-5 mb-4">Order burgers, cold coffee, shakes &amp; snacks directly from Blue Berry Cafe.</p>
+                        <a asp-controller="Home" asp-action="Menus" class="btn btn-canteen-red btn-lg rounded-pill fw-bold px-4 text-white hover-scale">
+                            Order Now <i class="fa-solid fa-arrow-right ms-2"></i>
                         </a>
                     </div>
                 </div>
             </div>
 
-            <!-- Slide 3: Healthy Options -->
+            <!-- Slide 3: Cashless Student Offers -->
             <div class="carousel-item h-100">
                 <div class="carousel-img-wrap h-100 w-100">
-                    <img src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" class="d-block w-100 carousel-img" alt="Healthy Food">
+                    <img src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" class="d-block w-100 carousel-img" alt="Student Combos GNDEC">
                     <div class="carousel-gradient-overlay"></div>
                 </div>
                 <div class="carousel-caption d-flex align-items-center justify-content-start">
                     <div class="glass-card text-start">
                         <span class="badge bg-success mb-3 px-3 py-2 rounded-pill fw-bold fs-6">
-                            <i class="fa-solid fa-leaf me-1"></i> Healthy Bites
+                            <i class="fa-solid fa-bolt me-1"></i> Cashless &amp; Fast
                         </span>
-                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Fresh Salads &<br>Smoothies</h2>
-                        <p class="text-white-50 fs-5 mb-4">Stay fit this semester with Canteen C's fresh organic meals.</p>
-                        <a href="#" class="btn btn-light btn-lg rounded-pill fw-bold px-4 text-success hover-scale">
-                            View Menu <i class="fa-solid fa-arrow-right ms-2"></i>
+                        <h2 class="fw-black text-white display-5 mb-3 lh-1">Tap. Pay UPI.<br>Pick Up Hot.</h2>
+                        <p class="text-white-50 fs-5 mb-4">Enjoy flat 25% OFF on campus combos with live order status tracking.</p>
+                        <a asp-controller="Home" asp-action="Index" asp-fragment="offers" class="btn btn-light btn-lg rounded-pill fw-bold px-4 text-success hover-scale">
+                            Grab Offers <i class="fa-solid fa-arrow-right ms-2"></i>
                         </a>
                     </div>
                 </div>
@@ -93,6 +195,8 @@
         </button>
     </div>
 </div>
+
+<!-- ACTIVE CAMPUS CANTEENS SECTION -->
 <div class="container mt-5">
     <div class="row g-4">
 
@@ -100,8 +204,7 @@
         {
             foreach (var canteen in Model.ActiveCanteens)
             {
-                // Dynamic Theme Logic: Crowd Status ke basis par rang decide karna
-                string themeColor = "green"; // Default Low Crowd ke liye
+                string themeColor = "green";
                 string status = canteen.CrowdStatus?.ToLower() ?? "";
 
                 if (status.Contains("high"))
@@ -113,7 +216,6 @@
                     themeColor = "orange";
                 }
 
-                <!-- Dynamic Card -->
                 <div class="col-lg-4 col-md-6">
                     <div class="student-canteen-card theme-@themeColor">
                         <div class="card-hero" style="background-image: url('@apiBaseUrl@(canteen.ImageUrl)');">
@@ -150,7 +252,6 @@
                                     </div>
                                     <small class="text-muted" style="font-size: 0.75rem;">(@canteen.ReviewCount reviews)</small>
                                 </div>
-                                <!-- Button ko Anchor tag banaya taaki aage menu page par route kar sakein -->
                                 <a href="/Canteen/Menu/@canteen.CanteenId" class="btn btn-theme-outline px-4 fw-semibold">View Menu</a>
                             </div>
                         </div>
@@ -167,10 +268,11 @@
 
     </div>
 </div>
+
 <!-- DYNAMIC POPULAR ITEMS SECTION -->
 <div class="container mt-5 mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-bold mb-0">Popular Right Now <i class="bi bi-fire text-danger"></i></h5>
+        <h5 class="fw-bold mb-0">Popular Right Now <i class="fa-solid fa-fire text-danger ms-1"></i></h5>
         <a asp-controller="Home" asp-action="Menus" class="text-danger text-decoration-none fw-medium small">View All</a>
     </div>
 
@@ -181,13 +283,12 @@
             {
                 <div class="popular-item-card flex-shrink-0">
                     <div class="position-relative">
-                        <!-- Dynamic Image -->
                         <img src="@apiBaseUrl@(string.IsNullOrEmpty(availableMenuItems.ImageUrl) ? "/uploads/items/default-food.png" : availableMenuItems.ImageUrl)"
                              alt="@availableMenuItems.ItemName"
                              class="w-100"
                              onerror="this.src='/images/default-food.png';">
-                        <button class="fav-btn shadow-sm">
-                            <i class="bi bi-heart"></i>
+                        <button type="button" class="fav-btn shadow-sm" aria-label="Favorite">
+                            <i class="fa-regular fa-heart"></i>
                         </button>
                     </div>
                     <div class="p-3">
@@ -195,18 +296,19 @@
 
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="text-muted text-truncate" style="font-size: 0.75rem; max-width: 65%;">@availableMenuItems.CanteenName</small>
-                           
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-1">
                             <span class="text-success fw-bold fs-6">₹@availableMenuItems.Price</span>
-                            <button class="add-to-cart-btn"
-                             onclick="addToCart(this)"
-                             data-id="@availableMenuItems.MenuItemId" 
-                             data-name="@availableMenuItems.ItemName" 
-                             data-price="@availableMenuItems.Price"
-                             data-canteen="@availableMenuItems.CanteenName"
-                          >ADD <i class="bi bi-plus-lg ms-1" style="font-size: 0.7rem;"></i></button>
+                            <button type="button"
+                                    class="add-to-cart-btn"
+                                    onclick="handlePopularAdd(this)"
+                                    data-id="@availableMenuItems.MenuItemId"
+                                    data-name="@availableMenuItems.ItemName"
+                                    data-price="@availableMenuItems.Price"
+                                    data-canteen="@availableMenuItems.CanteenName">
+                                ADD <i class="fa-solid fa-plus ms-1" style="font-size: 0.7rem;"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -215,31 +317,109 @@
         else
         {
             <div class="alert alert-light text-center w-100 text-muted border" role="alert">
-                <i class="bi bi-emoji-frown fs-4 d-block mb-2"></i> No popular items available right now.
+                <i class="fa-regular fa-face-frown fs-4 d-block mb-2"></i> No popular items available right now.
             </div>
         }
     </div>
 </div>
+
+<!-- OFFERS SECTION -->
+<section id="offers" class="cx-offers-section">
+    <div class="container cx-offers-container">
+
+        <!-- Section Header -->
+        <div class="cx-offers-header" data-aos="fade-up">
+            <div>
+                <span class="cx-offers-eyebrow">
+                    <i class="fas fa-bolt"></i> Campus Exclusive Deals
+                </span>
+                <h2 class="cx-offers-title">Today's Hot <span>Offers</span></h2>
+                <p class="cx-offers-subtitle">
+                    Save more on every break with instant deals and student combos.
+                </p>
+            </div>
+            <a asp-controller="Home" asp-action="Menus" class="cx-offers-viewall">
+                Explore Menu <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <!-- Featured Flash Deal Banner -->
+        <div class="cx-deal-banner" data-aos="fade-up" data-aos-delay="50">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-7">
+                    <span class="cx-deal-badge">
+                        <i class="fas fa-fire"></i> Flash Deal of the Day
+                    </span>
+                    <h3 class="cx-deal-heading">Flat 25% OFF on Campus Combos</h3>
+                    <p class="cx-deal-desc">
+                        Valid on orders above ₹199 across all GNDEC canteens. Maximum discount up to ₹75 per order.
+                    </p>
+                    <div class="cx-deal-actions">
+                        <a asp-controller="Home" asp-action="Menus" class="cx-deal-cta">
+                            Order Now <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Live Countdown (Auto-powered by site.js #cdH, #cdM, #cdS) -->
+                <div class="col-lg-5">
+                    <div class="cx-countdown-card">
+                        <div class="cx-countdown-label">
+                            <i class="far fa-clock"></i> Offer Ends In
+                        </div>
+                        <div class="cx-countdown-grid">
+                            <div class="cx-time-box">
+                                <span id="cdH" class="cx-time-val">08</span>
+                                <span class="cx-time-unit">Hours</span>
+                            </div>
+                            <span class="cx-time-sep">:</span>
+                            <div class="cx-time-box">
+                                <span id="cdM" class="cx-time-val">45</span>
+                                <span class="cx-time-unit">Mins</span>
+                            </div>
+                            <span class="cx-time-sep">:</span>
+                            <div class="cx-time-box">
+                                <span id="cdS" class="cx-time-val">30</span>
+                                <span class="cx-time-unit">Secs</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+
 @section Scripts {
     <script>
+        function handlePopularAdd(btn) {
+            if (typeof addToCart === "function") {
+                addToCart(btn);
+            }
+            const name = btn.getAttribute("data-name") || "Item";
+            if (typeof showToast === "function") {
+                showToast("success", "Added to Cart", `${name} added to your cart.`);
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
-            // Carousel Code (Aapka pehle se likha hua)
             var myCarouselElement = document.querySelector('#canteenOffersCarousel');
-            if(myCarouselElement){
+            if (myCarouselElement) {
                 new bootstrap.Carousel(myCarouselElement, {
-                    interval: 3000,
+                    interval: 3500,
                     ride: 'carousel',
                     pause: 'hover'
                 });
             }
 
-            // --- NAYA CODE: Drag to Scroll (Swipe) ---
+            // Drag to Scroll (Horizontal Popular Items)
             const slider = document.querySelector('.horizontal-scroll-container');
             let isDown = false;
             let startX;
             let scrollLeft;
 
-            if(slider) {
+            if (slider) {
                 slider.addEventListener('mousedown', (e) => {
                     isDown = true;
                     slider.classList.add('active-drag');
@@ -259,16 +439,12 @@
 
                 slider.addEventListener('mousemove', (e) => {
                     if (!isDown) return;
-                    e.preventDefault(); // Default behavior rokein
+                    e.preventDefault();
                     const x = e.pageX - slider.offsetLeft;
-                    const walk = (x - startX) * 1.5; // 1.5 speed multiplier hai, zyada fast chahiye toh 2 kar dein
+                    const walk = (x - startX) * 1.5;
                     slider.scrollLeft = scrollLeft - walk;
                 });
             }
         });
-
-      
     </script>
 }
-
-

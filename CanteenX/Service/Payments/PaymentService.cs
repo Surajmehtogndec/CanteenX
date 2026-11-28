@@ -43,7 +43,7 @@ namespace CanteenX.Service.Payments
             var json = JsonSerializer.Serialize(request);
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await client.PostAsync("api/payments/create", content, cancellationToken);
+            var response = await client.PostAsync("api/Payments/create", content, cancellationToken);
             return await ReadApiResponseAsync<PaymentResponseDto>(response, cancellationToken);
         }
 
@@ -54,7 +54,7 @@ namespace CanteenX.Service.Payments
             var json = JsonSerializer.Serialize(request);
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await client.PostAsync("api/payments/verify", content, cancellationToken);
+            var response = await client.PostAsync("api/Payments/verify", content, cancellationToken);
             return await ReadApiResponseAsync<PaymentResponseDto>(response, cancellationToken);
         }
 

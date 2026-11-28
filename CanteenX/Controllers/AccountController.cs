@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Headers;
 using System.Security.Claims;
 
 namespace CanteenX.Controllers
@@ -12,10 +11,9 @@ namespace CanteenX.Controllers
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AccountController> _logger;
 
-        // Constants for magic strings (Prevents typos in production)
-        private const string ApiClientName = "CanteenX.Api";
+        // Plain client (bina AuthInterceptor ke) — taaki login/logout par refresh loop na chale
+        private const string AuthApiClientName = "CanteenX.AuthApi";
         private const string GoogleScheme = "GoogleExternal";
-        private const string SessionAccessToken = "AccessToken";
 
         public AccountController(IHttpClientFactory httpClientFactory, ILogger<AccountController> logger)
         {
@@ -36,59 +34,38 @@ namespace CanteenX.Controllers
         public IActionResult ForgotPassword() => View();
 
         // ==========================================
-        // LOCAL LOGIN (Optimized for AJAX / SweetAlert)
+        // LOCAL LOGIN
         // ==========================================
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginDto model)
         {
             if (!ModelState.IsValid)
-            {
                 return View(model);
-            }
 
             try
             {
-                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var client = _httpClientFactory.CreateClient(AuthApiClientName);
                 var response = await client.PostAsJsonAsync("api/Auth/login", new
                 {
                     model.EmailOrPhone,
-                    model.Password
+                    model.Password,
+                    model.RememberMe
                 });
 
                 var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
 
-                // Agar login fail hua
                 if (result == null || !result.Success)
                 {
                     TempData["LoginError"] = result?.Message ?? "Invalid email or password.";
                     return View(model);
                 }
 
-                // Login Success - Session Create karein
-                await CreateUserSessionAsync(result,model.RememberMe);
+                await CreateUserSessionAsync(result, model.RememberMe);
+                SetAuthCookies(result.AccessToken, result.RefreshToken);
 
-
-                Response.Cookies.Append("jwt_token", result.AccessToken, new CookieOptions
-                {
-                    HttpOnly = true, // XSS attacks se safe
-                    Secure = true,   // HTTPS only
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTime.UtcNow.AddMinutes(15) // API ke token expiry se match karta hua
-                });
-
-                Response.Cookies.Append("refresh_token", result.RefreshToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = model.RememberMe ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddDays(7)
-                });
-
-                // Naye page (Dashboard) par SweetAlert dikhane ke liye TempData set karein
                 TempData["LoginSuccess"] = "Welcome back! You have successfully logged in.";
 
-                // Role ke hisaab se seedha redirect karein (No JSON)
                 switch (result.User.Role)
                 {
                     case "Admin":
@@ -101,7 +78,7 @@ namespace CanteenX.Controllers
                         return RedirectToAction("Index", "Home");
 
                     default:
-                        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                        await ClearUserSessionAsync();
                         TempData["LoginError"] = "Invalid user role configuration.";
                         return View(model);
                 }
@@ -115,10 +92,9 @@ namespace CanteenX.Controllers
         }
 
         // ==========================================
-        // GOOGLE LOGIN (Lightweight & Protected)
+        // GOOGLE LOGIN
         // ==========================================
         [HttpGet]
-       
         public IActionResult GoogleLogin()
         {
             var properties = new AuthenticationProperties { RedirectUri = Url.Action(nameof(GoogleLoginCallback)) };
@@ -126,7 +102,6 @@ namespace CanteenX.Controllers
         }
 
         [HttpGet("google-callback")]
-      
         public async Task<IActionResult> GoogleLoginCallback()
         {
             try
@@ -146,7 +121,7 @@ namespace CanteenX.Controllers
                     return RedirectToAction(nameof(Login));
                 }
 
-                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var client = _httpClientFactory.CreateClient(AuthApiClientName);
                 var response = await client.PostAsJsonAsync("api/Auth/google/login", new { IdToken = idToken });
                 var apiResult = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
 
@@ -157,28 +132,8 @@ namespace CanteenX.Controllers
                     return RedirectToAction(nameof(Login));
                 }
 
-                await CreateUserSessionAsync(apiResult, true);
-
-                // =========================================================
-                // YAHAN COOKIES MEIN TOKENS SAVE KAREIN
-                // =========================================================
-                Response.Cookies.Append("jwt_token", apiResult.AccessToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTime.UtcNow.AddMinutes(15)
-                });
-
-                // Google login mein hum by default 'Remember Me' true maan kar chal rahe hain (30 days)
-                Response.Cookies.Append("refresh_token", apiResult.RefreshToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTime.UtcNow.AddDays(30)
-                });
-                // =========================================================
+                await CreateUserSessionAsync(apiResult, rememberMe: true);
+                SetAuthCookies(apiResult.AccessToken, apiResult.RefreshToken);
 
                 await HttpContext.SignOutAsync(GoogleScheme);
 
@@ -203,35 +158,20 @@ namespace CanteenX.Controllers
 
             try
             {
-                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var client = _httpClientFactory.CreateClient(AuthApiClientName);
                 var response = await client.PostAsJsonAsync("api/Auth/register", model);
                 var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
 
-                if (!response.IsSuccessStatusCode || result == null || !result.Success )
+                if (!response.IsSuccessStatusCode || result == null || !result.Success)
                 {
                     TempData["LoginError"] = result?.Message ?? "Registration failed. Please try again.";
                     return View(model);
                 }
 
-                await CreateUserSessionAsync(result, false);
-                // 2. Tokens ko cookies mein save karein
-        Response.Cookies.Append("jwt_token", result.AccessToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Expires = DateTime.UtcNow.AddMinutes(15)
-        });
+                await CreateUserSessionAsync(result, rememberMe: true);
+                SetAuthCookies(result.AccessToken, result.RefreshToken);
 
-                Response.Cookies.Append("refresh_token", result.RefreshToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.Strict,
-                    Expires = DateTime.UtcNow.AddDays(7)
-                });
-
-                TempData["SuccessMessage"] = "Account created successfully! Please login.";
+                TempData["SuccessMessage"] = "Account created successfully!";
                 ModelState.Clear();
                 return RedirectToAction("Index", "Home");
             }
@@ -251,7 +191,7 @@ namespace CanteenX.Controllers
 
             try
             {
-                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var client = _httpClientFactory.CreateClient(AuthApiClientName);
                 var response = await client.PostAsJsonAsync("api/Auth/forgot-password", new { model.Email });
                 var result = await response.Content.ReadFromJsonAsync<ApiResponseDto>();
 
@@ -274,14 +214,13 @@ namespace CanteenX.Controllers
         }
 
         [HttpGet]
-        
         public async Task<IActionResult> ResetPassword(string? email, string? token)
         {
             if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(token))
             {
                 try
                 {
-                    var client = _httpClientFactory.CreateClient(ApiClientName);
+                    var client = _httpClientFactory.CreateClient(AuthApiClientName);
                     var url = $"api/Auth/validate-reset-token?email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
                     var response = await client.GetAsync(url);
 
@@ -323,7 +262,7 @@ namespace CanteenX.Controllers
 
             try
             {
-                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var client = _httpClientFactory.CreateClient(AuthApiClientName);
                 var response = await client.PostAsJsonAsync("api/Auth/reset-password", model);
                 var result = await response.Content.ReadFromJsonAsync<ApiResponseDto>();
 
@@ -336,7 +275,7 @@ namespace CanteenX.Controllers
                 HttpContext.Session.Remove("ResetPasswordEmail");
                 HttpContext.Session.Remove("ResetPasswordToken");
 
-                ViewBag.SuccessMessage = "Password reset successfully. You can now login.";
+                TempData["SuccessMessage"] = "Password reset successfully. You can now login.";
                 return RedirectToAction(nameof(Login));
             }
             catch (Exception ex)
@@ -348,7 +287,7 @@ namespace CanteenX.Controllers
         }
 
         [HttpPost]
-       
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             var refreshToken = Request.Cookies["refresh_token"];
@@ -356,35 +295,47 @@ namespace CanteenX.Controllers
             {
                 try
                 {
-                    var client = _httpClientFactory.CreateClient(ApiClientName);
-                    // API ka naya revoke endpoint call kar rahe hain
+                    var client = _httpClientFactory.CreateClient(AuthApiClientName);
                     await client.PostAsJsonAsync("api/Auth/revoke-token", new { Token = refreshToken });
                 }
                 catch (Exception ex)
                 {
-                    // Agar API down ho, tab bhi aage ka code chalega aur user MVC se log out ho jayega
                     _logger.LogError(ex, "API Error: Could not revoke token during logout.");
                 }
             }
-            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            HttpContext.Session.Clear();
-            Response.Cookies.Delete("jwt_token");
-            Response.Cookies.Delete("refresh_token");
+
+            await ClearUserSessionAsync();
             return RedirectToAction("Index", "Home");
         }
 
         // ==========================================
         // HELPER METHODS
         // ==========================================
-        private async Task CreateUserSessionAsync(AuthResponseDto result, bool RememberMe = false)
+        private void SetAuthCookies(string accessToken, string refreshToken)
+        {
+            // Dono cookies 7 din rakhein (API RefreshToken ki validity ke barabar)
+            // JWT andar se 15-30 min baad expire hoga, tab AuthInterceptor 401 pakad kar refresh kar dega
+            var cookieOptions = new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Lax,
+                IsEssential = true,
+                Expires = DateTimeOffset.UtcNow.AddDays(7)
+            };
+
+            Response.Cookies.Append("jwt_token", accessToken, cookieOptions);
+            Response.Cookies.Append("refresh_token", refreshToken, cookieOptions);
+        }
+
+        private async Task CreateUserSessionAsync(AuthResponseDto result, bool rememberMe = false)
         {
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, result.User.Id),
                 new Claim(ClaimTypes.Name, result.User.FullName),
                 new Claim(ClaimTypes.Email, result.User.Email ?? string.Empty),
-                new Claim(ClaimTypes.Role, result.User.Role),
-                new Claim(SessionAccessToken, result.AccessToken)
+                new Claim(ClaimTypes.Role, result.User.Role)
             };
 
             if (!string.IsNullOrEmpty(result.User.PhoneNumber))
@@ -397,20 +348,20 @@ namespace CanteenX.Controllers
 
             var authProperties = new AuthenticationProperties
             {
-                IsPersistent = RememberMe
+                IsPersistent = rememberMe,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7),
+                AllowRefresh = true
             };
-            if (RememberMe)
-            {
-                authProperties.ExpiresUtc =
-                 DateTimeOffset.UtcNow.AddDays(30);
-
-                authProperties.AllowRefresh = true;
-            }
 
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, authProperties);
-            HttpContext.Session.SetString(SessionAccessToken, result.AccessToken);
         }
 
-
+        private async Task ClearUserSessionAsync()
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            HttpContext.Session.Clear();
+            Response.Cookies.Delete("jwt_token");
+            Response.Cookies.Delete("refresh_token");
+        }
     }
 }

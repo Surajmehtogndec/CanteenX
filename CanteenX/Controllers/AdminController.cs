@@ -1,7 +1,6 @@
 ﻿using CanteenX.Models.Admin;
 using CanteenX.Models.Auth;
 using CanteenX.Service.Interface;
-using CanteenX.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -23,6 +22,10 @@ namespace CanteenX.Controllers
             _logger = logger;
         }
 
+        // Fresh JWT hamesha cookie (ya current request ke refreshed token) se uthayein
+        private string? GetAccessToken() =>
+            HttpContext.Items["CanteenX_NewJwt"] as string ?? Request.Cookies["jwt_token"];
+
         public IActionResult AdminDashboard() => View();
         public IActionResult UserDirectory() => View();
         public IActionResult Transactions() => View();
@@ -33,7 +36,10 @@ namespace CanteenX.Controllers
         [HttpGet]
         public async Task<IActionResult> UserProfile()
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "test-admin-id";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId))
+                return RedirectToAction("Login", "Account");
+
             var profileData = await _adminService.GetProfileDataAsync(userId);
 
             if (profileData == null)
@@ -122,7 +128,7 @@ namespace CanteenX.Controllers
                 return RedirectToAction("UserProfile");
             }
 
-            var accessToken = User.FindFirst("AccessToken")?.Value;
+            var accessToken = GetAccessToken();
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(userId))
@@ -138,7 +144,16 @@ namespace CanteenX.Controllers
                     var existingClaim = identity.FindFirst(identity.NameClaimType) ?? identity.FindFirst("FullName");
                     if (existingClaim != null) identity.RemoveClaim(existingClaim);
                     identity.AddClaim(new Claim(existingClaim?.Type ?? ClaimTypes.Name, model.FullName!));
-                    await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
+                    await HttpContext.SignInAsync(
+                        CookieAuthenticationDefaults.AuthenticationScheme,
+                        new ClaimsPrincipal(identity),
+                        new AuthenticationProperties
+                        {
+                            IsPersistent = true,
+                            ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7),
+                            AllowRefresh = true
+                        });
                 }
             }
             else
@@ -156,7 +171,7 @@ namespace CanteenX.Controllers
         {
             try
             {
-                var accessToken = User.FindFirst("AccessToken")?.Value;
+                var accessToken = GetAccessToken();
                 if (string.IsNullOrWhiteSpace(accessToken))
                     return Unauthorized(new { success = false, message = "Access token is missing." });
 
@@ -202,7 +217,7 @@ namespace CanteenX.Controllers
                 return View(model);
             }
 
-            var accessToken = User.FindFirst("AccessToken")?.Value;
+            var accessToken = GetAccessToken();
             if (string.IsNullOrWhiteSpace(accessToken)) return RedirectToAction("Login", "Account");
 
             try
@@ -211,7 +226,7 @@ namespace CanteenX.Controllers
 
                 if (response.IsSuccessStatusCode)
                 {
-                    ViewBag.SuccessMessage = "User details updated successfully.";
+                    TempData["SuccessMessage"] = "User details updated successfully.";
                     return RedirectToAction(nameof(UserDirectory));
                 }
 
@@ -233,7 +248,7 @@ namespace CanteenX.Controllers
         {
             if (string.IsNullOrWhiteSpace(id)) return Json(new { success = false, message = "User ID is required." });
 
-            var accessToken = User.FindFirst("AccessToken")?.Value;
+            var accessToken = GetAccessToken();
             if (string.IsNullOrWhiteSpace(accessToken)) return Json(new { success = false, message = "Session expired." });
 
             try
@@ -272,13 +287,12 @@ namespace CanteenX.Controllers
                 "Value", "Text", selectedRole);
         }
 
-
         [HttpGet]
-        public async Task<IActionResult> GetCanteenDirectory(int pageNumber = 1, int pageSize = 10, string? searchTerm = null, string? status = null,CancellationToken cancellationToken = default)
+        public async Task<IActionResult> GetCanteenDirectory(int pageNumber = 1, int pageSize = 10, string? searchTerm = null, string? status = null, CancellationToken cancellationToken = default)
         {
             try
             {
-                var accessToken = User.FindFirst("AccessToken")?.Value;
+                var accessToken = GetAccessToken();
                 if (string.IsNullOrWhiteSpace(accessToken))
                     return Unauthorized(new { success = false, message = "Access token is missing." });
 
@@ -302,25 +316,23 @@ namespace CanteenX.Controllers
             catch (Exception) { return StatusCode(502, new { success = false, message = "Unable to connect." }); }
         }
 
-
         [HttpDelete("Admin/DeleteCanteen/{canteenId}")]
         public async Task<IActionResult> DeleteCanteen(int canteenId, CancellationToken cancellationToken)
         {
             if (canteenId <= 0) return Json(new { success = false, message = "Invalid canteen ID." });
 
-            var accessToken = User.FindFirst("AccessToken")?.Value;
-
+            var accessToken = GetAccessToken();
             if (string.IsNullOrWhiteSpace(accessToken)) return Json(new { success = false, message = "Session expired." });
 
             try
             {
-
                 var response = await _adminService.DeleteCanteenAsync(canteenId, accessToken, cancellationToken);
                 if (response.IsSuccessStatusCode) return Json(new { success = true, message = "Canteen deleted successfully." });
                 if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return Json(new { success = false, message = "Canteen not found." });
                 return Json(new { success = false, message = "Failed to delete canteen." });
             }
-            catch (Exception) {
+            catch (Exception)
+            {
                 return Json(new { success = false, message = "Server error occurred." });
             }
         }
