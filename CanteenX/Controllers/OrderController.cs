@@ -93,7 +93,64 @@ namespace CanteenX.Controllers
         }
 
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id,CancellationToken cancellationToken)
+        {
+            if (id <= 0)
+            {
+                TempData["ErrorMessage"] = "Invalid order ID.";
+                return RedirectToAction(nameof(MyOrders));
+            }
 
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                ?? Request.Cookies["jwt_token"]
+                ?? string.Empty;
+
+
+            if (string.IsNullOrWhiteSpace(token))
+                return RedirectToAction("Login", "Account");
+
+
+            var result = await _orderService.DeleteOrderAsync(id, token, cancellationToken);
+
+            if (result != null && result.Success)
+            {
+                TempData["SuccessMessage"] = result.Message ?? "Order deleted successfully.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = result?.Message ?? "Could not delete the order.";
+            }
+
+            return RedirectToAction(nameof(MyOrders));
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> GetTracking(int id, CancellationToken cancellationToken)
+        {
+            if (id <= 0)
+                return BadRequest(new { success = false, message = "Invalid order ID." });
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(token))
+                return Unauthorized(new { success = false, message = "Unauthorized." });
+
+            var result = await _orderService.GetOrderTrackingAsync(id, token, cancellationToken);
+
+            if (result == null || !result.Success)
+                return Ok(new { success = false, data = new List<OrderTrackingResponseDto>() });
+
+            return Json(new
+            {
+                success = true,
+                data = result.Data ?? new List<OrderTrackingResponseDto>()
+            });
+        }
 
     }
 }

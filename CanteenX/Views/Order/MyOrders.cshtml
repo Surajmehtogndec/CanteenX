@@ -41,7 +41,7 @@
                 <div class="col-12 col-md-4 d-flex align-items-center justify-content-between justify-content-md-start gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <h1 class="cx-title">My Orders</h1>
-                        <span class="cx-count-pill">@orders.Count</span>
+                     
                     </div>
                     <a asp-controller="Home" asp-action="Index" class="d-md-none text-decoration-none fw-semibold" style="color:#d92626; font-size:0.84rem;">
                         <i class="fas fa-plus me-1"></i>Order More
@@ -120,7 +120,7 @@
                                     <div class="cx-title-wrap">
                                         <h5 class="cx-canteen-title" title="@canteenTitle">@canteenTitle</h5>
                                         <div class="cx-order-meta">
-                                            #@order.OrderId &bull; @istTime.ToString("dd MMM yyyy, hh:mm tt")
+                                           @istTime.ToString("dd MMM yyyy, hh:mm tt")
                                         </div>
                                     </div>
                                 </div>
@@ -132,7 +132,7 @@
                                     </span>
 
                                     <form asp-controller="Order" asp-action="Delete" asp-route-id="@order.OrderId" method="post"
-                                          onsubmit="return confirm('Are you sure you want to delete Order #@order.OrderId?');"
+                                          
                                           class="m-0 d-inline-flex">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="cx-btn-delete-icon" title="Delete Order" aria-label="Delete Order">
@@ -203,6 +203,20 @@
 @section Scripts {
     <script>
         (function () {
+
+            // 1. Auto-hide TempData alerts after 3 seconds
+            const alerts = document.querySelectorAll('.cx-orders-page .alert-dismissible');
+            alerts.forEach(alertEl => {
+                setTimeout(() => {
+                    if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
+                        bootstrap.Alert.getOrCreateInstance(alertEl).close();
+                    } else {
+                        alertEl.classList.remove('show');
+                        setTimeout(() => alertEl.remove(), 150);
+                    }
+                }, 3000);
+            });
+
             const searchInput = document.getElementById('orderSearchInput');
             const orderCols = document.querySelectorAll('.cx-order-col');
             const noMatchBox = document.getElementById('noSearchMatch');

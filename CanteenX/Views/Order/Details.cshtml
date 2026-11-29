@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = $"Order #{Model.OrderId}";
+    var isPaid = string.Equals(Model.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase);
+    var isCancelled = string.Equals(Model.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase);
 }
 
 <style>
@@ -11,7 +13,7 @@
 
     .tracking-wrapper {
         max-width: 950px;
-        margin: 35px auto 60px;
+        margin: 32px auto 60px;
     }
 
     .tracking-card {
@@ -23,52 +25,24 @@
         box-shadow: 0 8px 30px rgba(20, 30, 60, .045);
     }
 
-    .hero-card {
-        background: linear-gradient(125deg, #191c35, #303c70);
-        color: white;
-        overflow: hidden;
-        position: relative;
+    .section-title {
+        font-size: 1.15rem;
+        font-weight: 750;
+        color: #20243a;
     }
 
-        .hero-card::after {
-            content: "";
-            position: absolute;
-            width: 240px;
-            height: 240px;
-            border-radius: 50%;
-            background: rgba(255,255,255,.06);
-            right: -75px;
-            top: -100px;
-        }
-
-    .hero-content {
-        position: relative;
-        z-index: 1;
+    /* Live ETA Strip inside Order Journey */
+    .live-eta-strip {
+        background: linear-gradient(125deg, #191c35, #2b3668);
+        color: #ffffff;
+        border-radius: 16px;
+        padding: 16px 20px;
+        margin-top: 14px;
+        margin-bottom: 22px;
     }
 
-    .order-number {
-        color: #b9c5e8;
-        font-size: .9rem;
-    }
-
-    .eta-box {
-        background: rgba(255,255,255,.10);
-        border: 1px solid rgba(255,255,255,.13);
-        border-radius: 18px;
-        padding: 20px;
-        margin-top: 22px;
-    }
-
-    .eta-time {
-        font-size: clamp(2rem, 6vw, 3rem);
-        font-weight: 800;
-        letter-spacing: 1px;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .eta-caption {
-        color: #c8d2ee;
-        font-size: .9rem;
+    .live-eta-strip.is-ready {
+        background: linear-gradient(125deg, #0f5132, #198754);
     }
 
     .live-dot {
@@ -82,58 +56,52 @@
     }
 
     @@keyframes pulse {
-        0% {
-            box-shadow: 0 0 0 0 rgba(53,230,154,.7);
-        }
+        0% { box-shadow: 0 0 0 0 rgba(53, 230, 154, .7); }
+        70% { box-shadow: 0 0 0 9px rgba(53, 230, 154, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(53, 230, 154, 0); }
+    }
 
-        70% {
-            box-shadow: 0 0 0 9px rgba(53,230,154,0);
-        }
-
-        100% {
-            box-shadow: 0 0 0 0 rgba(53,230,154,0);
-        }
+    .eta-clock {
+        font-size: 1.55rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
     }
 
     .progress-track {
-        height: 10px;
-        background: rgba(255,255,255,.18);
+        height: 8px;
+        background: rgba(255, 255, 255, .18);
         border-radius: 20px;
         overflow: hidden;
-        margin-top: 17px;
+        margin-top: 12px;
     }
 
     .progress-fill {
         height: 100%;
-        width: 0%;
+        width: 10%;
         background: linear-gradient(90deg, #48e5a1, #b6ff82);
         border-radius: 20px;
-        transition: width 1s linear;
+        transition: width 0.8s ease;
     }
 
-    .section-title {
-        font-size: 1.15rem;
-        font-weight: 750;
-        color: #20243a;
-    }
-
+    /* Order Timeline */
     .timeline {
         display: flex;
         justify-content: space-between;
         position: relative;
-        margin: 30px 5px 12px;
+        margin: 26px 5px 10px;
         gap: 8px;
     }
 
-        .timeline::before {
-            content: "";
-            position: absolute;
-            top: 15px;
-            left: 8%;
-            right: 8%;
-            height: 3px;
-            background: #e9edf4;
-        }
+    .timeline::before {
+        content: "";
+        position: absolute;
+        top: 16px;
+        left: 10%;
+        right: 10%;
+        height: 3px;
+        background: #e9edf4;
+    }
 
     .timeline-step {
         position: relative;
@@ -141,19 +109,21 @@
         text-align: center;
         flex: 1;
         color: #a0a6b5;
-        font-size: .78rem;
+        font-size: .82rem;
     }
 
     .timeline-icon {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         display: grid;
         place-items: center;
-        margin: 0 auto 10px;
+        margin: 0 auto 8px;
         border-radius: 50%;
         background: #edf0f5;
         color: #9098a9;
-        border: 3px solid white;
+        border: 3px solid #ffffff;
+        font-size: .8rem;
+        transition: all 0.3s ease;
     }
 
     .timeline-step.active {
@@ -161,17 +131,33 @@
         font-weight: 700;
     }
 
-        .timeline-step.active .timeline-icon {
-            background: #dcfce9;
-            color: #0c9b5c;
-        }
+    .timeline-step.active .timeline-icon {
+        background: #dcfce9;
+        color: #0c9b5c;
+    }
 
     .timeline-step.current .timeline-icon {
         background: #2563eb;
-        color: white;
+        color: #ffffff;
         box-shadow: 0 0 0 5px #dbeafe;
     }
 
+    .timeline-step.ready-current .timeline-icon {
+        background: #16a34a;
+        color: #ffffff;
+        box-shadow: 0 0 0 5px #dcfce7;
+    }
+
+    .timeline-time {
+        display: block;
+        font-size: .7rem;
+        font-weight: 500;
+        color: #6b7280;
+        margin-top: 3px;
+        min-height: 15px;
+    }
+
+    /* Canteen Cards */
     .canteen-card {
         border: 1px solid #edf0f5;
         border-radius: 18px;
@@ -185,10 +171,10 @@
         width: 43px;
         border-radius: 13px;
         background: #fff0ee;
-        color: #f04438;
+        color: #e8281a;
         display: grid;
         place-items: center;
-        font-size: 1.25rem;
+        font-size: 1.1rem;
     }
 
     .item-row {
@@ -196,22 +182,33 @@
         border-bottom: 1px solid #f0f2f6;
     }
 
-        .item-row:last-child {
-            border-bottom: none;
-        }
+    .item-row:last-child {
+        border-bottom: none;
+    }
 
     .status-pill {
         border-radius: 30px;
-        padding: 7px 13px;
+        padding: 6px 14px;
         font-size: .78rem;
         font-weight: 700;
         background: #f1f5f9;
         color: #475569;
+        transition: all 0.25s ease;
     }
 
-    .ready-pill {
+    .status-pill.preparing-pill {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .status-pill.ready-pill {
         background: #dcfce7;
         color: #15803d;
+    }
+
+    .status-pill.pickedup-pill {
+        background: #e0e7ff;
+        color: #3730a3;
     }
 
     .price-total {
@@ -223,178 +220,138 @@
     .pickup-info {
         background: #f0f7ff;
         border: 1px solid #dcecff;
-        border-radius: 15px;
-        padding: 15px;
-        color: #24558a;
+        border-radius: 14px;
+        padding: 14px 16px;
+        color: #1e4d82;
+    }
+
+    .pickup-info.ready-banner {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
     }
 
     .action-btn {
         border-radius: 30px;
-        padding: 11px 22px;
-        font-weight: 650;
+        padding: 10px 22px;
+        font-weight: 600;
     }
 
-    @@media(max-width: 600px) {
+    @@media (max-width: 600px) {
         .tracking-card {
             padding: 18px;
         }
 
         .timeline-step {
-            font-size: .66rem;
+            font-size: .68rem;
         }
 
         .timeline-icon {
-            width: 28px;
-            height: 28px;
+            width: 30px;
+            height: 30px;
         }
 
         .timeline::before {
-            top: 13px;
+            top: 14px;
         }
     }
 </style>
 
 <div class="container tracking-wrapper">
 
-    <!-- Navigation -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <a asp-controller="Order" asp-action="MyOrders"
-           class="text-decoration-none text-dark fw-semibold">
-            <i class="bi bi-arrow-left me-2"></i>My Orders
-        </a>
-
-        <span class="text-muted small">
-            <i class="bi bi-shield-check text-success me-1"></i>
-            Secure Order
-        </span>
-    </div>
-
-    <!-- Main Tracking Card -->
-    <div class="tracking-card hero-card">
-        <div class="hero-content">
-
-            <div class="d-flex justify-content-between flex-wrap gap-3">
-                <div>
-                    <div class="order-number">ORDER TRACKING</div>
-                    <h3 class="fw-bold mt-1 mb-1">
-                        Order #@Model.OrderId
-                    </h3>
-                    <small class="text-white-50">
-                        Placed on
-                        @Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
-                    </small>
-                </div>
-
-                <div>
-                    <span class="badge rounded-pill bg-light text-dark px-3 py-2">
-                        @Model.OrderStatus
-                    </span>
-                </div>
+    <!-- Order Journey Card -->
+    <div class="tracking-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="section-title mb-0">Order Journey</h5>
+                <small class="text-muted">Order #@Model.OrderId</small>
             </div>
 
-            @if (Model.PaymentStatus == "Paid")
-            {
-                <div class="eta-box">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <span class="live-dot"></span>
-                        <span class="small fw-semibold">LIVE PREPARATION TRACKING</span>
-                    </div>
-
-                    <div class="eta-caption">Estimated time remaining</div>
-
-                    <div class="eta-time" id="mainCountdown">
-                        Calculating...
-                    </div>
-
-                    <div class="eta-caption mt-1" id="mainEtaMessage">
-                        Your order is being prepared.
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" id="mainProgress"></div>
-                    </div>
-
-                    <div class="d-flex justify-content-between mt-2">
-                        <small class="text-white-50">Preparation started</small>
-                        <small class="text-white-50" id="progressPercentage">0%</small>
-                    </div>
-                </div>
-            }
-            else
-            {
-                <div class="eta-box">
-                    <h5 class="fw-bold mb-2">Payment Pending</h5>
-                    <p class="eta-caption mb-0">
-                        Complete your payment to confirm your order and begin preparation.
-                    </p>
-                </div>
-            }
-
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" id="enableNotifyBtn" class="btn btn-sm btn-outline-danger rounded-pill px-3 d-none">
+                    <i class="fa-solid fa-bell me-1"></i> Enable Pickup Alert
+                </button>
+                <span id="notifyActiveBadge" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 d-none">
+                    <i class="fa-solid fa-bell-concierge me-1"></i> Alerts On
+                </span>
+            </div>
         </div>
-    </div>
 
-    <!-- Order Timeline -->
-    <div class="tracking-card">
-        <h5 class="section-title">Order Journey</h5>
-
-        @{
-            var status = Model.OrderStatus?.ToLower() ?? "";
-            var currentStage = status switch
-            {
-                "pending" => 1,
-                "confirmed" => 1,
-                "preparing" => 2,
-                "ready" => 3,
-                "ready for pickup" => 3,
-                "pickedup" => 4,
-                "picked up" => 4,
-                "completed" => 4,
-                _ => 0
-            };
-
-            if (Model.PaymentStatus != "Paid")
-            {
-                currentStage = 0;
-            }
+        <!-- Live ETA & Progress Strip (Shown automatically for Paid active orders) -->
+        @if (isPaid && !isCancelled)
+        {
+            <div id="liveEtaStrip" class="live-eta-strip d-none">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <div class="small text-white-50 fw-semibold">
+                            <span class="live-dot"></span>
+                            <span id="mainStageLabel">LIVE TRACKING</span>
+                        </div>
+                        <div id="mainEtaMessage" class="fw-semibold mt-1" style="font-size: 0.94rem;">
+                            Syncing live order status...
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div id="mainCountdown" class="eta-clock">--:--</div>
+                        <small id="mainReadyTimeHint" class="text-white-50"></small>
+                    </div>
+                </div>
+                <div class="progress-track">
+                    <div id="mainProgress" class="progress-fill"></div>
+                </div>
+            </div>
         }
 
-        <div class="timeline">
-            @{
-                var stages = new[] {
-                    "Order Placed",
-                    "Preparing",
-                    "Ready",
-                    "Picked Up"
-                };
-            }
+        @{
+            var initialStage = (!isPaid || isCancelled) ? 0 : 1;
+        }
 
-            @for (int i = 0; i < stages.Length; i++)
-            {
-                var stage = i + 1;
-                var isActive = stage <= currentStage;
-                var isCurrent = stage == currentStage;
-
-                <div class="timeline-step @(isActive ? "active" : "") @(isCurrent ? "current" : "")">
-                    <div class="timeline-icon">
-                        @if (isActive)
-                        {
-                            <i class="bi bi-check-lg"></i>
-                        }
-                        else
-                        {
-                            <i class="bi bi-circle"></i>
-                        }
-                    </div>
-                    @stages[i]
+        <div class="timeline" id="orderTimeline">
+            <div class="timeline-step @(initialStage >= 1 ? "active" : "") @(initialStage == 1 ? "current" : "")" data-step="1">
+                <div class="timeline-icon">
+                    <i class="fa-solid @(initialStage >= 1 ? "fa-check" : "fa-circle")"></i>
                 </div>
-            }
+                Order Placed
+                <span class="timeline-time" data-time-step="1"></span>
+            </div>
+
+            <div class="timeline-step" data-step="2">
+                <div class="timeline-icon">
+                    <i class="fa-solid fa-fire-burner"></i>
+                </div>
+                Preparing
+                <span class="timeline-time" data-time-step="2"></span>
+            </div>
+
+            <div class="timeline-step" data-step="3">
+                <div class="timeline-icon">
+                    <i class="fa-solid fa-bell-concierge"></i>
+                </div>
+                Ready
+                <span class="timeline-time" data-time-step="3"></span>
+            </div>
+
+            <div class="timeline-step" data-step="4">
+                <div class="timeline-icon">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                </div>
+                Picked Up
+                <span class="timeline-time" data-time-step="4"></span>
+            </div>
         </div>
 
-        @if (Model.OrderStatus == "Cancelled")
+        @if (isCancelled)
         {
             <div class="alert alert-danger mt-3 mb-0 rounded-3">
-                <i class="bi bi-x-circle me-2"></i>
+                <i class="fa-solid fa-circle-xmark me-2"></i>
                 This order has been cancelled.
+            </div>
+        }
+        else if (!isPaid)
+        {
+            <div class="alert alert-warning mt-3 mb-0 rounded-3">
+                <i class="fa-solid fa-clock me-2"></i>
+                Payment is pending. Live preparation tracking starts right after payment confirmation.
             </div>
         }
     </div>
@@ -409,14 +366,13 @@
         @foreach (var canteenOrder in Model.CanteenOrders)
         {
             <div class="canteen-card"
-                 data-order-status="@canteenOrder.OrderStatus"
-                 data-created-at="@Model.CreatedAt.ToUniversalTime().ToString("O")"
-                 data-ready-at="@(canteenOrder.EstimatedReadyAt?.ToUniversalTime().ToString("O") ?? "")">
+                 data-canteen-order-id="@canteenOrder.CanteenOrderId"
+                 data-canteen-name="@canteenOrder.CanteenName">
 
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
                     <div class="d-flex align-items-center gap-3">
                         <div class="canteen-icon">
-                            <i class="bi bi-shop"></i>
+                            <i class="fa-solid fa-store"></i>
                         </div>
 
                         <div>
@@ -427,42 +383,13 @@
                         </div>
                     </div>
 
-                    <span class="status-pill @(canteenOrder.OrderStatus == "Ready" ? "ready-pill" : "")">
+                    <span class="status-pill js-canteen-status">
                         @canteenOrder.OrderStatus
                     </span>
                 </div>
 
-                @if (canteenOrder.OrderStatus == "Ready")
-                {
-                    <div class="pickup-info mb-3">
-                        <i class="bi bi-bell-fill me-2"></i>
-                        <strong>Your food is ready!</strong>
-                        Please collect it from this canteen.
-                    </div>
-                }
-                else if (canteenOrder.OrderStatus == "Preparing" && canteenOrder.EstimatedReadyAt.HasValue)
-                {
-                    <div class="pickup-info mb-3">
-                        <div class="fw-semibold">
-                            <i class="bi bi-clock me-2"></i>
-                            Estimated pickup time
-                        </div>
-
-                        <div class="fs-5 fw-bold mt-1">
-                            @canteenOrder.EstimatedReadyAt.Value.ToLocalTime().ToString("hh:mm tt")
-                        </div>
-
-                        <div class="small mt-1 canteen-countdown">
-                            Calculating remaining time...
-                        </div>
-                    </div>
-                }
-                else if (canteenOrder.OrderStatus == "Preparing")
-                {
-                    <div class="alert alert-light border small">
-                        Preparation time will be updated by the canteen.
-                    </div>
-                }
+                <!-- Dynamic Status Banner (Updated live from order_tracking) -->
+                <div class="pickup-info mb-3 d-none js-canteen-banner"></div>
 
                 <!-- Items -->
                 @foreach (var item in canteenOrder.Items)
@@ -489,14 +416,14 @@
         }
     </div>
 
-    <!-- Grand Total -->
+    <!-- Grand Total & Actions -->
     <div class="tracking-card">
         <h5 class="section-title mb-3">Payment Summary</h5>
 
         <div class="d-flex justify-content-between mb-3">
             <span class="text-muted">Payment Status</span>
-            <span class="fw-bold @(Model.PaymentStatus == "Paid" ? "text-success" : "text-warning")">
-                <i class="bi bi-credit-card me-1"></i>
+            <span class="fw-bold @(isPaid ? "text-success" : "text-warning")">
+                <i class="fa-solid fa-credit-card me-1"></i>
                 @Model.PaymentStatus
             </span>
         </div>
@@ -507,7 +434,6 @@
         </div>
 
         <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
-
             @if (Model.OrderStatus == "Pending" && Model.PaymentStatus == "Pending")
             {
                 <form asp-controller="Order"
@@ -515,26 +441,19 @@
                       asp-route-id="@Model.OrderId"
                       method="post"
                       onsubmit="return confirm('Are you sure you want to cancel this order?');">
-
                     @Html.AntiForgeryToken()
-
-                    <button type="submit"
-                            class="btn btn-outline-danger action-btn">
+                    <button type="submit" class="btn btn-outline-danger action-btn">
                         Cancel Order
                     </button>
                 </form>
             }
 
-            <a asp-controller="Order"
-               asp-action="MyOrders"
-               class="btn btn-outline-dark action-btn">
+            <a asp-controller="Order" asp-action="MyOrders" class="btn btn-outline-dark action-btn">
                 My Orders
             </a>
 
-            <a asp-controller="Home"
-               asp-action="Menus"
-               class="btn btn-danger action-btn">
-                <i class="bi bi-plus-lg me-1"></i>
+            <a asp-controller="Home" asp-action="Menus" class="btn btn-danger action-btn">
+                <i class="fa-solid fa-plus me-1"></i>
                 Order More
             </a>
         </div>
@@ -542,111 +461,317 @@
 
 </div>
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
+@section Scripts {
+    <script>
+        (function () {
+            const orderId = @Model.OrderId;
+            const isPaid = @(isPaid ? "true" : "false");
+            const isCancelled = @(isCancelled ? "true" : "false");
 
-        const mainCountdown = document.getElementById("mainCountdown");
-        const mainProgress = document.getElementById("mainProgress");
-        const mainEtaMessage = document.getElementById("mainEtaMessage");
-        const progressPercentage = document.getElementById("progressPercentage");
+            const notifyBtn = document.getElementById("enableNotifyBtn");
+            const notifyActiveBadge = document.getElementById("notifyActiveBadge");
+            const liveEtaStrip = document.getElementById("liveEtaStrip");
+            const mainStageLabel = document.getElementById("mainStageLabel");
+            const mainEtaMessage = document.getElementById("mainEtaMessage");
+            const mainCountdown = document.getElementById("mainCountdown");
+            const mainReadyTimeHint = document.getElementById("mainReadyTimeHint");
+            const mainProgress = document.getElementById("mainProgress");
 
-        const canteenCards = document.querySelectorAll(".canteen-card");
+            let latestTrackings = [];
+            let pollIntervalId = null;
 
-        function formatTime(seconds) {
-            const hours = Math.floor(seconds / 3600);
-            const minutes = Math.floor((seconds % 3600) / 60);
-            const remainingSeconds = seconds % 60;
-
-            if (hours > 0) {
-                return `${hours}h ${minutes}m ${remainingSeconds}s`;
+            // Safely parse MySQL UTC DateTime strings even when trailing 'Z' is omitted
+            function parseUtcDate(value) {
+                if (!value) return null;
+                const str = String(value).trim();
+                const hasTz = /([zZ]|[+-]\d{2}:\d{2})$/.test(str);
+                const date = new Date(hasTz ? str : str + "Z");
+                return isNaN(date.getTime()) ? null : date;
             }
 
-            return `${minutes}m ${remainingSeconds}s`;
-        }
+            function formatLocalClock(date) {
+                if (!date) return "";
+                return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            }
 
-        function updateTracking() {
+            function formatRemaining(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+            }
 
-            const now = Date.now();
+            function getStageNumber(stageName) {
+                const s = (stageName || "").trim().toLowerCase();
+                if (s === "picked up" || s === "pickedup" || s === "completed" || s === "delivered") return 4;
+                if (s === "ready" || s === "ready for pickup") return 3;
+                if (s === "preparing") return 2;
+                if (s === "order placed" || s === "confirmed" || s === "pending") return 1;
+                return 0;
+            }
 
-            let earliestRemaining = null;
-            let overallProgress = 0;
-            let activeCount = 0;
+            // 1. Browser Notification Permission UI
+            function initNotificationUI() {
+                if (!isPaid || isCancelled || !("Notification" in window)) return;
 
-            canteenCards.forEach(card => {
-
-                const createdAt = new Date(card.dataset.createdAt).getTime();
-                const readyAt = new Date(card.dataset.readyAt).getTime();
-                const status = (card.dataset.orderStatus || "").toLowerCase();
-
-                const countdownElement = card.querySelector(".canteen-countdown");
-
-                if (!countdownElement || !card.dataset.readyAt || isNaN(readyAt)) {
-                    return;
+                if (Notification.permission === "granted") {
+                    if (notifyActiveBadge) notifyActiveBadge.classList.remove("d-none");
+                    if (notifyBtn) notifyBtn.classList.add("d-none");
+                } else if (Notification.permission === "default") {
+                    if (notifyBtn) notifyBtn.classList.remove("d-none");
                 }
 
-                if (status === "ready") {
-                    countdownElement.textContent = "Ready for pickup!";
-                    return;
+                if (notifyBtn) {
+                    notifyBtn.addEventListener("click", async function () {
+                        const permission = await Notification.requestPermission();
+                        if (permission === "granted") {
+                            notifyBtn.classList.add("d-none");
+                            if (notifyActiveBadge) notifyActiveBadge.classList.remove("d-none");
+                            if (typeof showToast === "function") {
+                                showToast("success", "Pickup Alerts Enabled", "We will notify you as soon as your order is ready.");
+                            }
+                        } else if (permission === "denied") {
+                            notifyBtn.classList.add("d-none");
+                            if (typeof showToast === "function") {
+                                showToast("warning", "Notifications Blocked", "Enable browser notifications in site settings.");
+                            }
+                        }
+                    });
+                }
+            }
+
+            // 2. Trigger Ready Notification (Once per CanteenOrder)
+            function triggerReadyNotification(canteenOrderId, canteenName) {
+                const storageKey = `cx_ready_notified_${canteenOrderId}`;
+                if (localStorage.getItem(storageKey) === "1") return;
+                localStorage.setItem(storageKey, "1");
+
+                const title = "Order Ready for Pickup!";
+                const body = `Order #${orderId} from ${canteenName || "Campus Canteen"} is hot and ready at the counter.`;
+
+                if (typeof showToast === "function") {
+                    showToast("success", title, body);
                 }
 
-                if (status === "cancelled" || status === "completed" ||
-                    status === "picked up" || status === "pickedup") {
-                    countdownElement.textContent = "Preparation completed.";
-                    return;
+                if ("Notification" in window && Notification.permission === "granted") {
+                    const notification = new Notification(title, {
+                        body: body,
+                        icon: "/favicon.png",
+                        tag: `canteenx-ready-${canteenOrderId}`
+                    });
+
+                    notification.onclick = function () {
+                        window.focus();
+                        notification.close();
+                    };
                 }
+            }
 
-                const remaining = Math.max(0, Math.floor((readyAt - now) / 1000));
-                const totalDuration = Math.max(1, (readyAt - createdAt) / 1000);
-                const elapsed = Math.max(0, (now - createdAt) / 1000);
+            // 3. Render 4-Step Timeline & Stage Timestamps
+            function updateTimelineUI(trackings) {
+                if (!trackings.length) return;
 
-                const percentage = Math.min(100, Math.max(0,
-                    (elapsed / totalDuration) * 100));
+                const stageNumbers = trackings.map(t => getStageNumber(t.currentStage));
+                let overallStage = 1;
 
-                countdownElement.textContent = remaining > 0
-                    ? `${formatTime(remaining)} remaining`
-                    : "Estimated pickup time reached. Please check with the canteen.";
+                if (stageNumbers.every(n => n >= 4)) overallStage = 4;
+                else if (stageNumbers.some(n => n === 3)) overallStage = 3;
+                else if (stageNumbers.some(n => n === 2)) overallStage = 2;
 
-                if (status === "preparing") {
-                    activeCount++;
-                    overallProgress += percentage;
+                // Representative timestamps (first tracking record)
+                const primary = trackings[0];
+                const stepTimes = {
+                    1: formatLocalClock(parseUtcDate(primary.placedAt)),
+                    2: formatLocalClock(parseUtcDate(primary.preparingAt)),
+                    3: formatLocalClock(parseUtcDate(primary.readyAt)),
+                    4: formatLocalClock(parseUtcDate(primary.pickedUpAt))
+                };
 
-                    if (earliestRemaining === null || remaining < earliestRemaining) {
-                        earliestRemaining = remaining;
+                const stepIcons = {
+                    1: "fa-check",
+                    2: "fa-fire-burner",
+                    3: "fa-bell-concierge",
+                    4: "fa-bag-shopping"
+                };
+
+                document.querySelectorAll("#orderTimeline .timeline-step").forEach(stepEl => {
+                    const stepNum = parseInt(stepEl.getAttribute("data-step"), 10);
+                    const iconEl = stepEl.querySelector(".timeline-icon i");
+                    const timeEl = stepEl.querySelector(".timeline-time");
+
+                    stepEl.classList.remove("active", "current", "ready-current");
+
+                    if (stepNum <= overallStage) {
+                        stepEl.classList.add("active");
                     }
-                }
-            });
+                    if (stepNum === overallStage) {
+                        stepEl.classList.add(overallStage === 3 ? "ready-current" : "current");
+                    }
 
-            if (!mainCountdown || !mainProgress) {
-                return;
+                    if (iconEl) {
+                        iconEl.className = `fa-solid ${stepNum < overallStage ? "fa-check" : stepIcons[stepNum]}`;
+                    }
+
+                    if (timeEl) {
+                        timeEl.textContent = stepTimes[stepNum] || "";
+                    }
+                });
             }
 
-            if (activeCount > 0) {
-                mainCountdown.textContent = formatTime(earliestRemaining);
+            // 4. Render Per-Canteen Cards & Live Countdown
+            function renderLiveTick() {
+                if (!isPaid || isCancelled || !latestTrackings.length) return;
 
-                const averageProgress = overallProgress / activeCount;
+                const nowMs = Date.now();
+                let activeCountdownSecs = null;
+                let activeProgressSum = 0;
+                let activeCount = 0;
+                let anyReady = false;
+                let allPickedUp = true;
+                let earliestReadyDate = null;
 
-                mainProgress.style.width = `${averageProgress}%`;
-                progressPercentage.textContent = `${Math.round(averageProgress)}%`;
+                latestTrackings.forEach(t => {
+                    const stageNum = getStageNumber(t.currentStage);
+                    const placedDate = parseUtcDate(t.placedAt);
+                    const readyTargetDate = parseUtcDate(t.estimatedReadyAt);
 
-                mainEtaMessage.textContent = earliestRemaining > 0
-                    ? "Your food is being prepared. Get ready for pickup!"
-                    : "The estimated pickup time has arrived.";
-            }
-            else if (canteenCards.length > 0) {
-                const allReady = Array.from(canteenCards).every(card =>
-                    (card.dataset.orderStatus || "").toLowerCase() === "ready"
-                );
+                    const card = document.querySelector(`.canteen-card[data-canteen-order-id="${t.canteenOrderId}"]`);
+                    const canteenName = card ? card.getAttribute("data-canteen-name") : "Campus Canteen";
 
-                if (allReady) {
-                    mainCountdown.textContent = "Ready!";
+                    if (stageNum < 4) allPickedUp = false;
+                    if (stageNum === 3) {
+                        anyReady = true;
+                        triggerReadyNotification(t.canteenOrderId, canteenName);
+                    }
+
+                    if (card) {
+                        const statusPill = card.querySelector(".js-canteen-status");
+                        const banner = card.querySelector(".js-canteen-banner");
+
+                        if (statusPill) {
+                            statusPill.textContent = t.currentStage;
+                            statusPill.classList.remove("preparing-pill", "ready-pill", "pickedup-pill");
+                            if (stageNum === 2) statusPill.classList.add("preparing-pill");
+                            else if (stageNum === 3) statusPill.classList.add("ready-pill");
+                            else if (stageNum === 4) statusPill.classList.add("pickedup-pill");
+                        }
+
+                        if (banner) {
+                            banner.classList.remove("d-none", "ready-banner");
+
+                            if (stageNum === 3) {
+                                banner.classList.add("ready-banner");
+                                banner.innerHTML = `
+                                    <i class="fa-solid fa-bell me-2"></i>
+                                    <strong>Your food is ready!</strong> Please collect it from the ${canteenName} counter.
+                                `;
+                            } else if (stageNum === 4) {
+                                banner.innerHTML = `
+                                    <i class="fa-solid fa-circle-check me-2 text-success"></i>
+                                    <strong>Order Picked Up.</strong> Enjoy your meal!
+                                `;
+                            } else if (readyTargetDate) {
+                                const remSec = Math.max(0, Math.floor((readyTargetDate.getTime() - nowMs) / 1000));
+                                banner.innerHTML = `
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <div>
+                                            <div class="fw-semibold">
+                                                <i class="fa-regular fa-clock me-1"></i>
+                                                ${stageNum === 2 ? "Being prepared fresh" : "Order confirmed by kitchen"}
+                                            </div>
+                                            <small>Est. pickup at <strong>${formatLocalClock(readyTargetDate)}</strong></small>
+                                        </div>
+                                        <span class="fw-bold fs-5">${remSec > 0 ? formatRemaining(remSec) : "Almost ready"}</span>
+                                    </div>
+                                `;
+                            } else {
+                                banner.classList.add("d-none");
+                            }
+                        }
+                    }
+
+                    // Calculate overall progress for active (Order Placed / Preparing) orders
+                    if (stageNum < 3 && placedDate && readyTargetDate) {
+                        const totalSec = Math.max(1, (readyTargetDate.getTime() - placedDate.getTime()) / 1000);
+                        const elapsedSec = Math.max(0, (nowMs - placedDate.getTime()) / 1000);
+                        const remSec = Math.max(0, Math.floor((readyTargetDate.getTime() - nowMs) / 1000));
+                        const pct = Math.min(98, Math.max(8, (elapsedSec / totalSec) * 100));
+
+                        activeCount++;
+                        activeProgressSum += pct;
+
+                        if (activeCountdownSecs === null || remSec < activeCountdownSecs) {
+                            activeCountdownSecs = remSec;
+                            earliestReadyDate = readyTargetDate;
+                        }
+                    }
+                });
+
+                // Update top Live ETA Strip
+                if (!liveEtaStrip) return;
+                liveEtaStrip.classList.remove("d-none", "is-ready");
+
+                if (allPickedUp) {
+                    liveEtaStrip.classList.add("is-ready");
+                    mainStageLabel.textContent = "COMPLETED";
+                    mainEtaMessage.textContent = "Your order has been picked up. Enjoy your meal!";
+                    mainCountdown.textContent = "Picked Up";
+                    mainReadyTimeHint.textContent = "";
                     mainProgress.style.width = "100%";
-                    progressPercentage.textContent = "100%";
-                    mainEtaMessage.textContent = "All your food orders are ready for pickup!";
+                } else if (anyReady && activeCount === 0) {
+                    liveEtaStrip.classList.add("is-ready");
+                    mainStageLabel.textContent = "READY FOR PICKUP";
+                    mainEtaMessage.textContent = "Your order is hot and ready at the canteen counter!";
+                    mainCountdown.textContent = "Ready!";
+                    mainReadyTimeHint.textContent = "Collect from counter";
+                    mainProgress.style.width = "100%";
+                } else if (activeCount > 0) {
+                    const avgProgress = activeProgressSum / activeCount;
+                    mainStageLabel.textContent = latestTrackings.some(t => getStageNumber(t.currentStage) === 2)
+                        ? "PREPARING YOUR ORDER"
+                        : "ORDER CONFIRMED";
+                    mainEtaMessage.textContent = activeCountdownSecs > 0
+                        ? "Kitchen is preparing your food. We'll alert you once it's ready."
+                        : "Wrapping up your order, almost ready for pickup!";
+                    mainCountdown.textContent = activeCountdownSecs > 0 ? formatRemaining(activeCountdownSecs) : "Soon";
+                    mainReadyTimeHint.textContent = earliestReadyDate
+                        ? `Est. ready by ${formatLocalClock(earliestReadyDate)}`
+                        : "";
+                    mainProgress.style.width = `${Math.round(avgProgress)}%`;
                 }
             }
-        }
 
-        updateTracking();
-        setInterval(updateTracking, 1000);
-    });
-</script>
+            // 5. Fetch Live Tracking from MVC -> API
+            async function fetchLiveTracking() {
+                if (!isPaid || isCancelled) return;
+
+                try {
+                    const res = await fetch(`/Order/GetTracking/${orderId}`, { cache: "no-store" });
+                    if (!res.ok) return;
+
+                    const payload = await res.json();
+                    if (!payload.success || !Array.isArray(payload.data) || !payload.data.length) return;
+
+                    latestTrackings = payload.data;
+                    updateTimelineUI(latestTrackings);
+                    renderLiveTick();
+
+                    // Stop polling once every canteen order is Picked Up
+                    if (latestTrackings.every(t => getStageNumber(t.currentStage) >= 4) && pollIntervalId) {
+                        clearInterval(pollIntervalId);
+                        pollIntervalId = null;
+                    }
+                } catch (err) {
+                    console.error("Tracking poll error:", err);
+                }
+            }
+
+            initNotificationUI();
+
+            if (isPaid && !isCancelled) {
+                fetchLiveTracking();
+                pollIntervalId = setInterval(fetchLiveTracking, 10000); // Sync with DB every 10s
+                setInterval(renderLiveTick, 1000);                      // Smooth 1s countdown tick
+            }
+        })();
+    </script>
+}

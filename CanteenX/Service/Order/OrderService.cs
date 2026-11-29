@@ -37,8 +37,7 @@ namespace CanteenX.Service.Orders
         }
 
         // 1. POST: api/orders
-        public async Task<ApiResponse<OrderResponseDto>> CreateOrderAsync(
-            CheckoutRequestDto request, string token, CancellationToken cancellationToken = default)
+        public async Task<ApiResponse<OrderResponseDto>> CreateOrderAsync(CheckoutRequestDto request, string token, CancellationToken cancellationToken = default)
         {
             var client = CreateAuthorizedClient(token);
             var json = JsonSerializer.Serialize(request);
@@ -50,8 +49,7 @@ namespace CanteenX.Service.Orders
 
 
         // 2. GET: api/orders/{orderId}
-        public async Task<ApiResponse<OrderDetailsResponseDto>> GetOrderByIdAsync(
-            int orderId, string token, CancellationToken cancellationToken = default)
+        public async Task<ApiResponse<OrderDetailsResponseDto>> GetOrderByIdAsync(int orderId, string token, CancellationToken cancellationToken = default)
         {
             var client = CreateAuthorizedClient(token);
             var response = await client.GetAsync($"api/orders/{orderId}", cancellationToken);
@@ -61,8 +59,7 @@ namespace CanteenX.Service.Orders
 
 
         // 3. GET: api/orders/my-orders
-        public async Task<ApiResponse<List<OrderDetailsResponseDto>>> GetMyOrdersAsync(
-            string token, CancellationToken cancellationToken = default)
+        public async Task<ApiResponse<List<OrderDetailsResponseDto>>> GetMyOrdersAsync(string token, CancellationToken cancellationToken = default)
         {
             var client = CreateAuthorizedClient(token);
             var response = await client.GetAsync("api/orders/my-orders", cancellationToken);
@@ -70,17 +67,55 @@ namespace CanteenX.Service.Orders
         }
 
         // 4. PATCH: api/orders/{orderId}/cancel
-        public async Task<ApiResponse<object>> CancelOrderAsync(
-            int orderId, string token, CancellationToken cancellationToken = default)
+        public async Task<ApiResponse<object>> CancelOrderAsync(int orderId, string token, CancellationToken cancellationToken = default)
         {
             var client = CreateAuthorizedClient(token);
             var response = await client.PatchAsync($"api/orders/{orderId}/cancel", null, cancellationToken);
             return await ReadApiResponseAsync<object>(response, cancellationToken);
         }
 
+        // soft delete order
+        public async Task<ApiResponse<object>> DeleteOrderAsync(int orderId,string token,CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = CreateAuthorizedClient(token);
+                var response = await client.DeleteAsync($"api/orders/{orderId}", cancellationToken);
+                return await ReadApiResponseAsync<object>(response, cancellationToken);
 
-        private static async Task<ApiResponse<T>> ReadApiResponseAsync<T>(
-            HttpResponseMessage response, CancellationToken cancellationToken)
+
+            }
+            catch (Exception ex)
+            {
+                return new ApiResponse<object>
+                {
+                    Success = false,
+                    Message = "Unable to connect to the server while deleting the order."
+                };
+            }
+        }
+
+
+        public async Task<ApiResponse<List<OrderTrackingResponseDto>>> GetOrderTrackingAsync(int orderId,string token, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = CreateAuthorizedClient(token);
+                var response = await client.GetAsync($"api/orders/{orderId}/tracking", cancellationToken);
+                return await ReadApiResponseAsync<List<OrderTrackingResponseDto>>(response, cancellationToken);
+            }
+            catch
+            {
+                return new ApiResponse<List<OrderTrackingResponseDto>>
+                {
+                    Success = false,
+                    Message = "Unable to fetch live tracking status."
+                };
+            }
+        }
+
+
+        private static async Task<ApiResponse<T>> ReadApiResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -103,6 +138,9 @@ namespace CanteenX.Service.Orders
                     : $"Request failed ({(int)response.StatusCode})."
             };
         }
+
+
+
 
 
 
