@@ -52,10 +52,21 @@ namespace CanteenX.Controllers
             return View(menuItems);
         }
 
-        
-      
+        [HttpGet]
+        public async Task<IActionResult> CanteenMenu(int id, int? canteenId, CancellationToken cancellationToken)
+        {
 
-     
+
+            int targetId = canteenId ?? id;
+            if (targetId <= 0)
+                return RedirectToAction(nameof(Index));
+
+            var items = await _homeService.GetMenusByCanteenIdAsync(targetId, cancellationToken);
+            return View(items);
+        }
+
+
+
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()

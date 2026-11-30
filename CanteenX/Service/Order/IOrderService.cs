@@ -10,5 +10,6 @@ namespace CanteenX.Service.Orders
         Task<ApiResponse<object>> CancelOrderAsync(int orderId, string token, CancellationToken cancellationToken = default);
         Task<ApiResponse<object>> DeleteOrderAsync(int orderId, string token, CancellationToken cancellationToken = default);
         Task<ApiResponse<List<OrderTrackingResponseDto>>> GetOrderTrackingAsync(int orderId,string token,CancellationToken cancellationToken = default);
+        Task<ApiResponse<VerifyPickupResponseDto>> VerifyPickupQrAsync(string pickupToken,string token,CancellationToken cancellationToken = default);
     }
 }

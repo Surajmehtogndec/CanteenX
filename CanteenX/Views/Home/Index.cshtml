@@ -252,7 +252,7 @@
                                     </div>
                                     <small class="text-muted" style="font-size: 0.75rem;">(@canteen.ReviewCount reviews)</small>
                                 </div>
-                                <a href="/Canteen/Menu/@canteen.CanteenId" class="btn btn-theme-outline px-4 fw-semibold">View Menu</a>
+                                <a href="/Home/CanteenMenu/@canteen.CanteenId" class="btn btn-theme-outline px-4 fw-semibold">View Menu</a>
                             </div>
                         </div>
                     </div>
@@ -287,9 +287,7 @@
                              alt="@availableMenuItems.ItemName"
                              class="w-100"
                              onerror="this.src='/images/default-food.png';">
-                        <button type="button" class="fav-btn shadow-sm" aria-label="Favorite">
-                            <i class="fa-regular fa-heart"></i>
-                        </button>
+                       
                     </div>
                     <div class="p-3">
                         <h6 class="fw-bold mb-1 text-truncate text-dark" style="font-size: 0.95rem;">@availableMenuItems.ItemName</h6>
@@ -397,10 +395,7 @@
             if (typeof addToCart === "function") {
                 addToCart(btn);
             }
-            const name = btn.getAttribute("data-name") || "Item";
-            if (typeof showToast === "function") {
-                showToast("success", "Added to Cart", `${name} added to your cart.`);
-            }
+           
         }
 
         document.addEventListener("DOMContentLoaded", function () {

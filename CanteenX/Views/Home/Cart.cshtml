@@ -383,7 +383,7 @@
                         updateCartUI();
                     }
 
-                    notifyToast('success', 'Payment Successful!', `Order #${verificationData.orderId} is confirmed!`);
+                    notifyToast('success', 'Payment Successful!', `Order is confirmed!`);
                     setTimeout(() => {
                         window.location.href = `/Order/Details/${verificationData.orderId}`;
                     }, 1200);

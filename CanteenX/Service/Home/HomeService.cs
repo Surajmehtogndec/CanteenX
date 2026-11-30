@@ -1,5 +1,7 @@
 ﻿using CanteenX.Models.Home;
+using CanteenX.Models.Orders;
 using CanteenX.Service.CanteenOwner;
+using Microsoft.AspNetCore.Http.Json;
 using System.Text.Json;
 
 namespace CanteenX.Service.Home
@@ -68,6 +70,27 @@ namespace CanteenX.Service.Home
                 return Enumerable.Empty<MenuItemResponseDto>();
             }
             catch (Exception)
+            {
+                return Enumerable.Empty<MenuItemResponseDto>();
+            }
+        }
+
+        public async Task<IEnumerable<MenuItemResponseDto>> GetMenusByCanteenIdAsync(int canteenId, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var response = await client.GetAsync($"api/home/canteen/{canteenId}", cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadFromJsonAsync<IEnumerable<MenuItemResponseDto>>(cancellationToken: cancellationToken)
+                        ?? Enumerable.Empty<MenuItemResponseDto>();
+                }
+
+                return Enumerable.Empty<MenuItemResponseDto>();
+
+            }
+            catch
             {
                 return Enumerable.Empty<MenuItemResponseDto>();
             }

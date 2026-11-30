@@ -41,9 +41,9 @@
         margin-bottom: 22px;
     }
 
-    .live-eta-strip.is-ready {
-        background: linear-gradient(125deg, #0f5132, #198754);
-    }
+        .live-eta-strip.is-ready {
+            background: linear-gradient(125deg, #0f5132, #198754);
+        }
 
     .live-dot {
         display: inline-block;
@@ -56,9 +56,17 @@
     }
 
     @@keyframes pulse {
-        0% { box-shadow: 0 0 0 0 rgba(53, 230, 154, .7); }
-        70% { box-shadow: 0 0 0 9px rgba(53, 230, 154, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(53, 230, 154, 0); }
+        0% {
+            box-shadow: 0 0 0 0 rgba(53, 230, 154, .7);
+        }
+
+        70% {
+            box-shadow: 0 0 0 9px rgba(53, 230, 154, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(53, 230, 154, 0);
+        }
     }
 
     .eta-clock {
@@ -93,15 +101,15 @@
         gap: 8px;
     }
 
-    .timeline::before {
-        content: "";
-        position: absolute;
-        top: 16px;
-        left: 10%;
-        right: 10%;
-        height: 3px;
-        background: #e9edf4;
-    }
+        .timeline::before {
+            content: "";
+            position: absolute;
+            top: 16px;
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: #e9edf4;
+        }
 
     .timeline-step {
         position: relative;
@@ -131,10 +139,10 @@
         font-weight: 700;
     }
 
-    .timeline-step.active .timeline-icon {
-        background: #dcfce9;
-        color: #0c9b5c;
-    }
+        .timeline-step.active .timeline-icon {
+            background: #dcfce9;
+            color: #0c9b5c;
+        }
 
     .timeline-step.current .timeline-icon {
         background: #2563eb;
@@ -182,9 +190,9 @@
         border-bottom: 1px solid #f0f2f6;
     }
 
-    .item-row:last-child {
-        border-bottom: none;
-    }
+        .item-row:last-child {
+            border-bottom: none;
+        }
 
     .status-pill {
         border-radius: 30px;
@@ -196,20 +204,20 @@
         transition: all 0.25s ease;
     }
 
-    .status-pill.preparing-pill {
-        background: #fef3c7;
-        color: #b45309;
-    }
+        .status-pill.preparing-pill {
+            background: #fef3c7;
+            color: #b45309;
+        }
 
-    .status-pill.ready-pill {
-        background: #dcfce7;
-        color: #15803d;
-    }
+        .status-pill.ready-pill {
+            background: #dcfce7;
+            color: #15803d;
+        }
 
-    .status-pill.pickedup-pill {
-        background: #e0e7ff;
-        color: #3730a3;
-    }
+        .status-pill.pickedup-pill {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
 
     .price-total {
         color: #15945b;
@@ -225,10 +233,48 @@
         color: #1e4d82;
     }
 
-    .pickup-info.ready-banner {
-        background: #ecfdf5;
-        border-color: #a7f3d0;
-        color: #065f46;
+        .pickup-info.ready-banner {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+
+    /* Counter Pickup QR Pass */
+    .pickup-qr-box {
+        background: #f8fafc;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 16px;
+        padding: 16px 18px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .pickup-qr-canvas {
+        background: #ffffff;
+        padding: 10px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    .pickup-token-code {
+        font-family: monospace;
+        font-size: 0.84rem;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        background: #e2e8f0;
+        color: #0f172a;
+        padding: 4px 10px;
+        border-radius: 8px;
+        display: inline-block;
+        margin-top: 8px;
     }
 
     .action-btn {
@@ -254,6 +300,12 @@
         .timeline::before {
             top: 14px;
         }
+
+        .pickup-qr-box {
+            flex-direction: column;
+            text-align: center;
+            justify-content: center;
+        }
     }
 </style>
 
@@ -264,7 +316,7 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
                 <h5 class="section-title mb-0">Order Journey</h5>
-                <small class="text-muted">Order #@Model.OrderId</small>
+             
             </div>
 
             <div class="d-flex align-items-center gap-2">
@@ -280,26 +332,7 @@
         <!-- Live ETA & Progress Strip (Shown automatically for Paid active orders) -->
         @if (isPaid && !isCancelled)
         {
-            <div id="liveEtaStrip" class="live-eta-strip d-none">
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div>
-                        <div class="small text-white-50 fw-semibold">
-                            <span class="live-dot"></span>
-                            <span id="mainStageLabel">LIVE TRACKING</span>
-                        </div>
-                        <div id="mainEtaMessage" class="fw-semibold mt-1" style="font-size: 0.94rem;">
-                            Syncing live order status...
-                        </div>
-                    </div>
-                    <div class="text-end">
-                        <div id="mainCountdown" class="eta-clock">--:--</div>
-                        <small id="mainReadyTimeHint" class="text-white-50"></small>
-                    </div>
-                </div>
-                <div class="progress-track">
-                    <div id="mainProgress" class="progress-fill"></div>
-                </div>
-            </div>
+           
         }
 
         @{
@@ -369,27 +402,23 @@
                  data-canteen-order-id="@canteenOrder.CanteenOrderId"
                  data-canteen-name="@canteenOrder.CanteenName">
 
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="canteen-icon">
-                            <i class="fa-solid fa-store"></i>
-                        </div>
+                
 
-                        <div>
-                            <h6 class="fw-bold mb-1">@canteenOrder.CanteenName</h6>
-                            <small class="text-muted">
-                                Canteen Order #@canteenOrder.CanteenOrderId
-                            </small>
+              
+
+                <!-- Counter Pickup QR Code Pass (Auto-hidden once Picked Up) -->
+                <div class="pickup-qr-box d-none js-qr-box">
+                    <div>
+                        <div class="fw-bold text-dark" style="font-size: 0.95rem;">
+                            <i class="fa-solid fa-qrcode text-danger me-1"></i> Counter Pickup Pass
                         </div>
+                        <small class="text-muted d-block mt-1">
+                            Show this QR code to the canteen staff when collecting your order.
+                        </small>
+
                     </div>
-
-                    <span class="status-pill js-canteen-status">
-                        @canteenOrder.OrderStatus
-                    </span>
+                    <div class="pickup-qr-canvas js-qr-canvas"></div>
                 </div>
-
-                <!-- Dynamic Status Banner (Updated live from order_tracking) -->
-                <div class="pickup-info mb-3 d-none js-canteen-banner"></div>
 
                 <!-- Items -->
                 @foreach (var item in canteenOrder.Items)
@@ -462,6 +491,7 @@
 </div>
 
 @section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script>
         (function () {
             const orderId = @Model.OrderId;
@@ -478,6 +508,7 @@
             const mainProgress = document.getElementById("mainProgress");
 
             let latestTrackings = [];
+            let prevStageMap = {};
             let pollIntervalId = null;
 
             // Safely parse MySQL UTC DateTime strings even when trailing 'Z' is omitted
@@ -577,7 +608,6 @@
                 else if (stageNumbers.some(n => n === 3)) overallStage = 3;
                 else if (stageNumbers.some(n => n === 2)) overallStage = 2;
 
-                // Representative timestamps (first tracking record)
                 const primary = trackings[0];
                 const stepTimes = {
                     1: formatLocalClock(parseUtcDate(primary.placedAt)),
@@ -604,7 +634,7 @@
                         stepEl.classList.add("active");
                     }
                     if (stepNum === overallStage) {
-                        stepEl.classList.add(overallStage === 3 ? "ready-current" : "current");
+                        stepEl.classList.add((overallStage === 3 || overallStage === 4) ? "ready-current" : "current");
                     }
 
                     if (iconEl) {
@@ -617,7 +647,58 @@
                 });
             }
 
-            // 4. Render Per-Canteen Cards & Live Countdown
+            // 4. Render Pickup QR Codes (Shown until Picked Up)
+            function renderCanteenQrCodes(trackings) {
+                if (typeof QRCode === "undefined") return;
+
+                trackings.forEach(t => {
+                    const card = document.querySelector(`.canteen-card[data-canteen-order-id="${t.canteenOrderId}"]`);
+                    if (!card) return;
+
+                    const qrBox = card.querySelector(".js-qr-box");
+                    const qrCanvas = card.querySelector(".js-qr-canvas");
+                    const tokenLabel = card.querySelector(".js-qr-token-text");
+                    if (!qrBox || !qrCanvas) return;
+
+                    const stageNum = getStageNumber(t.currentStage);
+                    const token = (t.pickupToken || t.PickupToken || "").trim();
+
+                    // Live transition to Picked Up -> notify student right away
+                    const prevStage = prevStageMap[t.canteenOrderId];
+                    if (prevStage !== undefined && prevStage < 4 && stageNum >= 4) {
+                        const canteenName = card.getAttribute("data-canteen-name") || "Campus Canteen";
+                        if (typeof showToast === "function") {
+                            showToast("success", "Order Picked Up!", `Collected from ${canteenName}. Enjoy your meal!`);
+                        }
+                    }
+                    prevStageMap[t.canteenOrderId] = stageNum;
+
+                    // Hide QR once Picked Up or if no token exists
+                    if (!token || stageNum >= 4) {
+                        qrBox.classList.add("d-none");
+                        return;
+                    }
+
+                    qrBox.classList.remove("d-none");
+                    if (tokenLabel) tokenLabel.textContent = token;
+
+                    // Prevent re-drawing the same QR on every poll
+                    if (qrCanvas.dataset.renderedToken === token) return;
+
+                    qrCanvas.innerHTML = "";
+                    new QRCode(qrCanvas, {
+                        text: token,
+                        width: 112,
+                        height: 112,
+                        colorDark: "#0f172a",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                    qrCanvas.dataset.renderedToken = token;
+                });
+            }
+
+            // 5. Render Per-Canteen Cards & Live Countdown
             function renderLiveTick() {
                 if (!isPaid || isCancelled || !latestTrackings.length) return;
 
@@ -662,9 +743,10 @@
                                 banner.classList.add("ready-banner");
                                 banner.innerHTML = `
                                     <i class="fa-solid fa-bell me-2"></i>
-                                    <strong>Your food is ready!</strong> Please collect it from the ${canteenName} counter.
+                                    <strong>Your food is ready!</strong> Please collect it from the ${canteenName} counter using the QR pass below.
                                 `;
                             } else if (stageNum === 4) {
+                                banner.classList.add("ready-banner");
                                 banner.innerHTML = `
                                     <i class="fa-solid fa-circle-check me-2 text-success"></i>
                                     <strong>Order Picked Up.</strong> Enjoy your meal!
@@ -720,7 +802,7 @@
                 } else if (anyReady && activeCount === 0) {
                     liveEtaStrip.classList.add("is-ready");
                     mainStageLabel.textContent = "READY FOR PICKUP";
-                    mainEtaMessage.textContent = "Your order is hot and ready at the canteen counter!";
+                    mainEtaMessage.textContent = "Your order is hot and ready! Show your QR pass at the counter.";
                     mainCountdown.textContent = "Ready!";
                     mainReadyTimeHint.textContent = "Collect from counter";
                     mainProgress.style.width = "100%";
@@ -740,7 +822,7 @@
                 }
             }
 
-            // 5. Fetch Live Tracking from MVC -> API
+            // 6. Fetch Live Tracking from MVC -> API
             async function fetchLiveTracking() {
                 if (!isPaid || isCancelled) return;
 
@@ -753,6 +835,7 @@
 
                     latestTrackings = payload.data;
                     updateTimelineUI(latestTrackings);
+                    renderCanteenQrCodes(latestTrackings);
                     renderLiveTick();
 
                     // Stop polling once every canteen order is Picked Up

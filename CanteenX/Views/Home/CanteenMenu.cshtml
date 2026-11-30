@@ -1,0 +1,254 @@
+﻿@model IEnumerable<CanteenX.Models.Home.MenuItemResponseDto>
+@{
+   
+    var canteenName = Model?.FirstOrDefault()?.CanteenName ?? "Canteen Menu";
+    ViewData["Title"] = $"{canteenName} - Menu";
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
+}
+
+<style>
+    body {
+        background: #f5f7fb;
+    }
+
+    .canteen-menu-wrapper {
+        max-width: 1180px;
+        margin: 28px auto 64px;
+    }
+
+    .canteen-banner {
+        background: linear-gradient(125deg, #191c35, #2f3b6e);
+        color: #ffffff;
+        border-radius: 22px;
+        padding: 28px 30px;
+        margin-bottom: 26px;
+        box-shadow: 0 10px 30px rgba(20, 30, 60, 0.08);
+    }
+
+    .menu-search-input {
+        border-radius: 30px;
+        padding: 10px 18px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        min-width: 260px;
+    }
+
+    .food-card {
+        background: #ffffff;
+        border: 1px solid #edf0f5;
+        border-radius: 20px;
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 6px 22px rgba(20, 30, 60, 0.04);
+    }
+
+    .food-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 28px rgba(20, 30, 60, 0.08);
+    }
+
+    .food-img-wrap {
+        position: relative;
+        height: 185px;
+        background: #f1f5f9;
+        overflow: hidden;
+    }
+
+    .food-img-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .sold-out-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.58);
+        color: #ffffff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+    }
+
+    .food-body {
+        padding: 18px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .food-price {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #15803d;
+    }
+
+    .btn-add-cart {
+        border-radius: 30px;
+        padding: 7px 18px;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="container canteen-menu-wrapper">
+
+    <!-- Canteen Header -->
+    <div class="canteen-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <a asp-controller="Home" asp-action="Index" class="text-white-50 text-decoration-none small d-inline-block mb-2">
+                <i class="fa-solid fa-arrow-left me-1"></i> Back to All Canteens
+            </a>
+           
+        </div>
+
+        <div>
+            <input type="text"
+                   id="menuSearchInput"
+                   class="form-control menu-search-input"
+                   placeholder="Search in items" />
+        </div>
+    </div>
+
+    @if (Model != null && Model.Any())
+    {
+        <div class="row g-4" id="canteenMenuGrid">
+            @foreach (var item in Model)
+            {
+              
+
+                <div class="col-sm-6 col-md-4 col-lg-3 js-menu-col" data-name="@item.ItemName.ToLowerInvariant()">
+                    <div class="food-card">
+                        <div class="food-img-wrap">
+                            <img src="@apiBaseUrl@(string.IsNullOrEmpty(item.ImageUrl)? "/uploads/items/default-food.png" : item.ImageUrl)"
+                                 alt="@item.ItemName"
+                                 onerror="this.src='https://placehold.co/400x260/f1f5f9/64748b?text=CanteenX';" />
+
+                            @if (!item.IsAvailable)
+                            {
+                                <div class="sold-out-overlay">
+                                    <span>Currently Unavailable</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="food-body">
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">@item.ItemName</h6>
+                                <small class="text-muted d-block mb-3">
+                                    <i class="fa-solid fa-store me-1 text-danger"></i>@item.CanteenName
+                                </small>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                <span class="food-price">₹@item.Price</span>
+
+                                @if (item.IsAvailable)
+                                {
+                                    <button type="button"
+                                            class="btn btn-danger btn-add-cart js-add-to-cart"
+                                            data-id="@item.MenuItemId"
+                                            onclick="addToCart(this)"
+                                            data-name="@item.ItemName"
+                                            data-price="@item.Price"
+                                            data-image="@apiBaseUrl@(string.IsNullOrEmpty(item.ImageUrl) ? "/uploads/items/default-food.png" : item.ImageUrl)"
+                                            data-canteen-id="@item.CanteenId"
+                                            data-canteen-name="@item.CanteenName">
+                                        <i class="fa-solid fa-cart-plus me-1"></i> Add
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-secondary btn-add-cart" disabled>
+                                        Sold Out
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+      
+    }
+    else
+    {
+        <div class="bg-white rounded-4 p-5 text-center border">
+            <i class="fa-solid fa-utensils fs-1 text-muted mb-3 d-block"></i>
+            <h5 class="fw-bold">No menu items found</h5>
+            <p class="text-muted small mb-3">
+                This canteen hasn't added any items yet.
+            </p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-danger rounded-pill px-4">
+                Explore Other Canteens
+            </a>
+        </div>
+    }
+
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // 1. Instant Search inside this canteen's menu
+            const searchInput = document.getElementById("menuSearchInput");
+            const cards = document.querySelectorAll(".js-menu-col");
+
+            if (searchInput) {
+                searchInput.addEventListener("input", function () {
+                    const query = this.value.trim().toLowerCase();
+                    cards.forEach(col => {
+                        const name = col.getAttribute("data-name") || "";
+                        col.style.display = name.includes(query) ? "" : "none";
+                    });
+                });
+            }
+
+            // 2. Add to Cart Handler (Connects to existing global addToCart if present)
+            document.querySelectorAll(".js-add-to-cart").forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const item = {
+                        menuItemId: parseInt(this.dataset.id, 10),
+                        itemName: this.dataset.name,
+                        price: parseFloat(this.dataset.price),
+                        imageUrl: this.dataset.image,
+                        canteenId: parseInt(this.dataset.canteenId, 10),
+                        canteenName: this.dataset.canteenName,
+                        quantity: 1
+                    };
+
+                    if (typeof window.addToCart === "function") {
+                        window.addToCart(item);
+                        return;
+                    }
+
+                    // Fallback localStorage cart update
+                    const cartKey = "canteenx_cart";
+                    let cart = [];
+                    try {
+                        cart = JSON.parse(localStorage.getItem(cartKey)) || [];
+                    } catch { cart = []; }
+
+                    const existing = cart.find(x => x.menuItemId === item.menuItemId);
+                    if (existing) {
+                        existing.quantity += 1;
+                    } else {
+                        cart.push(item);
+                    }
+
+                    localStorage.setItem(cartKey, JSON.stringify(cart));
+
+                    if (typeof updateCartBadge === "function") updateCartBadge();
+                    if (typeof showToast === "function") {
+                        showToast("success", "Added to Cart", `${item.itemName} added to your cart.`);
+                    }
+                });
+            });
+        })();
+    </script>
+}

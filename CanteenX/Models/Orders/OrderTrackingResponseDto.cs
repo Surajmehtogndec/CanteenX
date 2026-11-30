@@ -11,5 +11,7 @@
         public DateTime? PreparingAt { get; set; }
         public DateTime? ReadyAt { get; set; }
         public DateTime? PickedUpAt { get; set; }
+
+        public string? PickupToken { get; set; }
     }
 }

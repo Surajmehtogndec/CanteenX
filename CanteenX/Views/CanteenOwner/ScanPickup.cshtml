@@ -1,0 +1,304 @@
+﻿@{
+     ViewData["Title"] = "Scan Order Pickup QR";
+     Layout = "_CanteenOwnerLayout";
+}
+<style>
+    .scanner-shell {
+        max-width: 1020px;
+        margin: 28px auto 60px;
+    }
+
+    .scanner-card {
+        background: #ffffff;
+        border: 1px solid #edf0f5;
+        border-radius: 20px;
+        padding: 24px;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+    }
+
+    #qrReaderBox {
+        width: 100%;
+        min-height: 290px;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #0f172a;
+        border: 2px dashed #cbd5e1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+    }
+
+    #qrReaderBox video {
+        border-radius: 14px;
+        object-fit: cover;
+    }
+
+    .scan-result-box {
+        border-radius: 14px;
+        padding: 16px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .scan-result-box.is-success {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+    }
+
+    .scan-result-box.is-error {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
+
+    .recent-scan-item {
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #f1f5f9;
+        background: #fafafa;
+        margin-bottom: 10px;
+    }
+</style>
+<div class="container scanner-shell">
+    @Html.AntiForgeryToken()
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">
+                <i class="fa-solid fa-qrcode text-danger me-2"></i>Order Pickup Scanner
+            </h3>
+            <p class="text-muted mb-0 small">
+                Scan the student's pickup QR code to verify and mark the order as <strong>Picked Up</strong>.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" id="startCameraBtn" class="btn btn-danger rounded-pill px-4 fw-semibold">
+                <i class="fa-solid fa-camera me-2"></i>Start Camera
+            </button>
+            <button type="button" id="stopCameraBtn" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold d-none">
+                <i class="fa-solid fa-stop me-2"></i>Stop
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Live Camera + Manual Entry -->
+        <div class="col-lg-7">
+            <div class="scanner-card">
+                <div id="qrReaderBox">
+                    <div class="text-center p-4">
+                        <i class="fa-solid fa-camera fs-1 mb-2 d-block"></i>
+                        <div>Click <strong>Start Camera</strong> to scan student QR codes</div>
+                    </div>
+                </div>
+
+                <!-- Manual Token Fallback -->
+                <div class="mt-4 pt-3 border-top">
+                    <label for="manualTokenInput" class="form-label fw-semibold small text-muted">
+                        Manual Pickup Code (Fallback if camera is unavailable)
+                    </label>
+                    <form id="manualVerifyForm" class="input-group">
+                        <input type="text"
+                               id="manualTokenInput"
+                               class="form-control"
+                               placeholder="e.g. CX-40-A1B2C3D4E5F6"
+                               autocomplete="off" />
+                        <button type="submit" id="manualVerifyBtn" class="btn btn-dark fw-semibold px-4">
+                            Verify Pickup
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Live Verification Result & Recent History -->
+        <div class="col-lg-5">
+            <div class="scanner-card h-100">
+                <h6 class="fw-bold mb-3">Verification Status</h6>
+
+                <div id="scanResultBox" class="scan-result-box mb-4">
+                    <div class="fw-semibold text-muted">
+                        <i class="fa-regular fa-hourglass me-2"></i>Waiting for QR scan...
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3">Recently Handed Over</h6>
+                <div id="recentScansList">
+                    <div class="text-muted small" id="emptyRecentMsg">
+                        No orders verified in this session yet.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        (function () {
+            const startBtn = document.getElementById("startCameraBtn");
+            const stopBtn = document.getElementById("stopCameraBtn");
+            const resultBox = document.getElementById("scanResultBox");
+            const recentList = document.getElementById("recentScansList");
+            const emptyRecentMsg = document.getElementById("emptyRecentMsg");
+            const manualForm = document.getElementById("manualVerifyForm");
+            const manualInput = document.getElementById("manualTokenInput");
+            const antiForgeryToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
+
+            let html5QrCode = null;
+            let isCameraRunning = false;
+            let isVerifying = false;
+            let lastScannedToken = "";
+            let lastScannedAt = 0;
+
+            // Crisp audio beep feedback via Web Audio API
+            function playBeep(isSuccess) {
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = isSuccess ? "sine" : "sawtooth";
+                    osc.frequency.value = isSuccess ? 880 : 240;
+                    gain.gain.value = 0.12;
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + (isSuccess ? 0.18 : 0.3));
+                } catch { /* ignore if browser blocks audio */ }
+            }
+
+            function setStatusBox(type, title, detail) {
+                resultBox.classList.remove("is-success", "is-error");
+                if (type === "success") resultBox.classList.add("is-success");
+                if (type === "error") resultBox.classList.add("is-error");
+
+                const icon = type === "success"
+                    ? "fa-circle-check"
+                    : type === "error"
+                        ? "fa-circle-xmark"
+                        : "fa-spinner fa-spin";
+
+                resultBox.innerHTML = `
+                    <div class="fw-bold"><i class="fa-solid ${icon} me-2"></i>${title}</div>
+                    ${detail ? `<div class="small mt-1">${detail}</div>` : ""}
+                `;
+            }
+
+            function prependRecentScan(data, token) {
+                if (emptyRecentMsg) emptyRecentMsg.remove();
+
+                const timeText = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                const itemHtml = `
+                    <div class="recent-scan-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold text-dark">Order #${data.orderId} <span class="text-muted fw-normal small">(CO #${data.canteenOrderId})</span></div>
+                            <small class="text-muted font-monospace">${token}</small>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-success-subtle text-success rounded-pill">Picked Up</span>
+                            <div class="text-muted" style="font-size: 0.72rem;">${timeText}</div>
+                        </div>
+                    </div>
+                `;
+                recentList.insertAdjacentHTML("afterbegin", itemHtml);
+            }
+
+            async function verifyToken(rawToken) {
+                const token = (rawToken || "").trim().toUpperCase();
+                if (!token || isVerifying) return;
+
+                // Prevent duplicate rapid scans of the exact same QR within 3 seconds
+                const now = Date.now();
+                if (token === lastScannedToken && (now - lastScannedAt) < 3000) return;
+
+                isVerifying = true;
+                lastScannedToken = token;
+                lastScannedAt = now;
+
+                setStatusBox("loading", "Verifying Pickup...", `Checking code ${token}`);
+
+                try {
+                    const res = await fetch("/CanteenOwner/VerifyPickup", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "RequestVerificationToken": antiForgeryToken
+                        },
+                        body: JSON.stringify({ pickupToken: token })
+                    });
+
+                    const payload = await res.json();
+
+                    if (res.ok && payload.success) {
+                        playBeep(true);
+                        setStatusBox("success", payload.message || "Order Picked Up!", `Code ${token} verified successfully.`);
+                        if (payload.data) prependRecentScan(payload.data, token);
+                        if (typeof showToast === "function") {
+                            showToast("success", "Pickup Verified", payload.message || "Order handed over.");
+                        }
+                        manualInput.value = "";
+                    } else {
+                        playBeep(false);
+                        setStatusBox("error", "Verification Failed", payload.message || "Invalid or already picked up QR.");
+                        if (typeof showToast === "function") {
+                            showToast("error", "Scan Failed", payload.message || "Could not verify QR.");
+                        }
+                    }
+                } catch (err) {
+                    console.error("Verify pickup error:", err);
+                    playBeep(false);
+                    setStatusBox("error", "Network Error", "Could not reach server. Please try again.");
+                } finally {
+                    setTimeout(() => { isVerifying = false; }, 1200);
+                }
+            }
+
+            async function startScanner() {
+                if (isCameraRunning) return;
+
+                try {
+                    html5QrCode = new Html5Qrcode("qrReaderBox");
+                    await html5QrCode.start(
+                        { facingMode: "environment" },
+                        { fps: 10, qrbox: { width: 220, height: 220 } },
+                        (decodedText) => verifyToken(decodedText),
+                        () => { /* ignore per-frame decode misses */ }
+                    );
+
+                    isCameraRunning = true;
+                    startBtn.classList.add("d-none");
+                    stopBtn.classList.remove("d-none");
+                } catch (err) {
+                    console.error("Camera start error:", err);
+                    setStatusBox("error", "Camera Unavailable", "Please allow camera permission or use the manual code box below.");
+                }
+            }
+
+            async function stopScanner() {
+                if (!html5QrCode || !isCameraRunning) return;
+                try {
+                    await html5QrCode.stop();
+                    await html5QrCode.clear();
+                } catch { /* ignore */ }
+                isCameraRunning = false;
+                stopBtn.classList.add("d-none");
+                startBtn.classList.remove("d-none");
+            }
+
+            startBtn.addEventListener("click", startScanner);
+            stopBtn.addEventListener("click", stopScanner);
+
+            manualForm.addEventListener("submit", function (e) {
+                e.preventDefault();
+                verifyToken(manualInput.value);
+            });
+
+            window.addEventListener("beforeunload", stopScanner);
+        })();
+    </script>
+}
+

@@ -142,7 +142,7 @@
             </a>
 
             
-            <a asp-controller="Admin"
+            <a asp-controller="CanteenOwner"
                asp-action="Transactions"
                class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Transactions" ? "active" : "")">
 
@@ -153,13 +153,13 @@
             </a>
 
 
-            <a asp-controller="Admin"
-               asp-action="CanteenDirectory"
-               class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CanteenDirectory" ? "active" : "")">
+            <a asp-controller="CanteenOwner"
+               asp-action="ScanPickup"
+               class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "ScanPickup" ? "active" : "")">
 
-                <i class="bi bi-eye"></i>
+               <i class="bi bi-qr-code-scan"></i>
 
-                <span>Canteen Network</span>
+                <span>PickUp Orders</span>
 
             </a>
 

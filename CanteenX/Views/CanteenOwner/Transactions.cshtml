@@ -1,0 +1,447 @@
+﻿@model CanteenX.Models.CanteenOwner.CanteenTransactionsViewModel
+
+@{
+    ViewData["Title"] = "Transactions";
+    Layout = "_CanteenOwnerLayout";
+    int startRecord = Model.TotalRecords == 0 ? 0 : ((Model.CurrentPage - 1) * Model.PageSize) + 1;
+    int endRecord = Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalRecords);
+
+    var pageItems = new List<int?>();
+    if (Model.TotalPages <= 7)
+    {
+        for (int i = 1; i <= Model.TotalPages; i++) pageItems.Add(i);
+    }
+    else
+    {
+        pageItems.Add(1);
+        if (Model.CurrentPage > 3) pageItems.Add(null);
+
+        int winStart = Math.Max(2, Model.CurrentPage - 1);
+        int winEnd = Math.Min(Model.TotalPages - 1, Model.CurrentPage + 1);
+        for (int i = winStart; i <= winEnd; i++) pageItems.Add(i);
+
+        if (Model.CurrentPage < Model.TotalPages - 2) pageItems.Add(null);
+        pageItems.Add(Model.TotalPages);
+    }
+}
+
+<style>
+    .txn-wrap {
+        padding: 8px 4px 48px;
+    }
+
+    .txn-header-card {
+        background: linear-gradient(125deg, #111827, #1e293b);
+        color: #ffffff;
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 22px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .txn-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 20px;
+        height: 100%;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    .txn-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        font-size: 1.2rem;
+    }
+
+    .txn-kpi-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 12px;
+    }
+
+    .txn-panel {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .txn-table th {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 13px 14px;
+        white-space: nowrap;
+    }
+
+    .txn-table td {
+        padding: 13px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+    }
+
+    .pay-badge {
+        padding: 5px 12px;
+        border-radius: 30px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .pay-paid {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .pay-pending {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .pay-failed {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .method-pill {
+        background: #eff6ff;
+        color: #1d4ed8;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .stage-pill {
+        background: #f1f5f9;
+        color: #334155;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .txn-pagination-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-top: 16px;
+        margin-top: 8px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .txn-page-link {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 11px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s ease;
+    }
+
+    .txn-page-link:hover:not(.disabled):not(.active) {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+
+    .txn-page-link.active {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(13, 110, 253, 0.25);
+    }
+
+    .txn-page-link.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+        background: #f8fafc;
+    }
+
+    .txn-page-dots {
+        padding: 0 6px;
+        color: #94a3b8;
+        font-weight: 600;
+    }
+</style>
+
+<div class="container-fluid txn-wrap">
+
+    <!-- Top Header -->
+    <div class="txn-header-card d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h3 class="fw-bold mb-1">@Model.CanteenName — Transactions</h3>
+            <p class="text-white-50 mb-0 small">
+                Razorpay payment ledger, canteen order settlements, and pending checkouts.
+            </p>
+        </div>
+
+        <a asp-controller="CanteenOwner"
+           asp-action="ExportTransactionsCsv"
+           asp-route-paymentStatus="@Model.SelectedStatus"
+           asp-route-search="@Model.Search"
+           class="btn btn-light rounded-pill px-4 fw-semibold">
+            <i class="bi bi-download me-2 text-primary"></i>Export CSV
+        </a>
+    </div>
+
+    <!-- Summary KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="txn-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Total Settled (Paid)</span>
+                    <div class="txn-kpi-icon bg-success-subtle text-success">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                </div>
+                <div class="txn-kpi-value text-success">₹@Model.TotalPaidAmount.ToString("N2")</div>
+                <small class="text-muted">Across @Model.TotalTransactionsCount total records</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="txn-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Today's Collection</span>
+                    <div class="txn-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-calendar-check"></i>
+                    </div>
+                </div>
+                <div class="txn-kpi-value">₹@Model.TodayPaidAmount.ToString("N2")</div>
+                <small class="text-muted">Paid orders received today (IST)</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="txn-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Pending / Unpaid</span>
+                    <div class="txn-kpi-icon bg-warning-subtle text-warning">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
+                <div class="txn-kpi-value text-warning">₹@Model.PendingAmount.ToString("N2")</div>
+                <small class="text-muted">Awaiting Razorpay confirmation</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Form (Search + Payment Status only) -->
+    <div class="txn-panel mb-4">
+        <form method="get" asp-controller="CanteenOwner" asp-action="Transactions" class="row g-3 align-items-end">
+            <input type="hidden" name="page" value="1" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted">Search</label>
+                <input type="text"
+                       name="search"
+                       value="@Model.Search"
+                       class="form-control"
+                       placeholder="Search Payment ID, Order #42, or Item..." />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted">Payment Status</label>
+                <select name="paymentStatus" class="form-select">
+                    <option value="All" selected="@(Model.SelectedStatus == "All")">All Statuses</option>
+                    <option value="Paid" selected="@(Model.SelectedStatus == "Paid")">Paid</option>
+                    <option value="Pending" selected="@(Model.SelectedStatus == "Pending")">Pending</option>
+                    <option value="Failed" selected="@(Model.SelectedStatus == "Failed")">Failed</option>
+                </select>
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary fw-semibold w-100">
+                    <i class="bi bi-funnel me-1"></i> Apply
+                </button>
+                <a asp-controller="CanteenOwner" asp-action="Transactions" class="btn btn-outline-secondary">
+                    Reset
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Paginated Transactions Table -->
+    <div class="txn-panel">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Payment Ledger</h5>
+                <small class="text-muted">@Model.TotalRecords matching records found</small>
+            </div>
+
+            <form method="get" asp-controller="CanteenOwner" asp-action="Transactions" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="paymentStatus" value="@Model.SelectedStatus" />
+                <input type="hidden" name="search" value="@Model.Search" />
+                <input type="hidden" name="page" value="1" />
+
+                <span class="text-muted small">Rows per page:</span>
+                <select name="pageSize" onchange="this.form.submit()" class="form-select form-select-sm" style="width: auto; border-radius: 10px;">
+                    <option value="5" selected="@(Model.PageSize == 5)">5</option>
+                    <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                    <option value="25" selected="@(Model.PageSize == 25)">25</option>
+                    <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                </select>
+            </form>
+        </div>
+
+        @if (!Model.Transactions.Any())
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-receipt fs-1 d-block mb-2"></i>
+                <div class="fw-semibold">No transactions found</div>
+                <small>Try changing your search term or payment status filter.</small>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table txn-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Payment / Ref ID</th>
+                            <th>Order</th>
+                            <th>Items</th>
+                            <th>Method</th>
+                            <th>Canteen Share</th>
+                            <th>Payment Status</th>
+                            <th>Order Stage</th>
+                            <th>Date & Time (IST)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var txn in Model.Transactions)
+                        {
+                            var payClass = txn.PaymentStatus.Equals("Paid", StringComparison.OrdinalIgnoreCase)
+                                ? "pay-paid"
+                                : txn.PaymentStatus.Equals("Pending", StringComparison.OrdinalIgnoreCase)
+                                    ? "pay-pending"
+                                    : "pay-failed";
+
+                            var payIcon = txn.PaymentStatus.Equals("Paid", StringComparison.OrdinalIgnoreCase)
+                                ? "bi-check-circle-fill"
+                                : txn.PaymentStatus.Equals("Pending", StringComparison.OrdinalIgnoreCase)
+                                    ? "bi-clock-fill"
+                                    : "bi-x-circle-fill";
+
+                            var istDate = txn.CreatedAt.AddMinutes(330);
+
+                            <tr>
+                                <td>
+                                    <div class="font-monospace fw-semibold text-dark small">@txn.TransactionRef</div>
+                                    @if (!string.IsNullOrWhiteSpace(txn.RazorPayOrderId) && txn.TransactionRef != txn.RazorPayOrderId)
+                                    {
+                                        <small class="text-muted font-monospace d-block" style="font-size: 0.72rem;">
+                                            @txn.RazorPayOrderId
+                                        </small>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-bold">#@txn.OrderId</div>
+                                    <small class="text-muted">CO #@txn.CanteenOrderId</small>
+                                </td>
+                                <td>
+                                    <div class="text-dark small fw-medium">@txn.ItemsSummary</div>
+                                    <small class="text-muted">@txn.TotalItems items</small>
+                                </td>
+                                <td>
+                                    <span class="method-pill">
+                                        @(string.IsNullOrWhiteSpace(txn.PaymentMethod) ? txn.Provider : txn.PaymentMethod)
+                                    </span>
+                                </td>
+                                <td class="fw-bold text-dark">₹@txn.Amount.ToString("N2")</td>
+                                <td>
+                                    <span class="pay-badge @payClass">
+                                        <i class="bi @payIcon"></i> @txn.PaymentStatus
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="stage-pill">@txn.OrderStage</span>
+                                </td>
+                                <td class="text-muted small">
+                                    @istDate.ToString("dd MMM yyyy, hh:mm tt")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Server-Side Pagination Bar -->
+            <div class="txn-pagination-bar">
+                <div class="text-muted small">
+                    Showing <strong>@startRecord</strong> to <strong>@endRecord</strong> of <strong>@Model.TotalRecords</strong> entries
+                </div>
+
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <a asp-controller="CanteenOwner"
+                       asp-action="Transactions"
+                       asp-route-paymentStatus="@Model.SelectedStatus"
+                       asp-route-search="@Model.Search"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-page="@(Model.CurrentPage - 1)"
+                       class="txn-page-link @(Model.CurrentPage <= 1 ? "disabled" : "")"
+                       title="Previous Page">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+
+                    @foreach (var p in pageItems)
+                    {
+                        if (!p.HasValue)
+                        {
+                            <span class="txn-page-dots">...</span>
+                        }
+                        else
+                        {
+                            <a asp-controller="CanteenOwner"
+                               asp-action="Transactions"
+                               asp-route-paymentStatus="@Model.SelectedStatus"
+                               asp-route-search="@Model.Search"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-page="@p.Value"
+                               class="txn-page-link @(p.Value == Model.CurrentPage ? "active" : "")">
+                                @p.Value
+                            </a>
+                        }
+                    }
+
+                    <a asp-controller="CanteenOwner"
+                       asp-action="Transactions"
+                       asp-route-paymentStatus="@Model.SelectedStatus"
+                       asp-route-search="@Model.Search"
+                       asp-route-pageSize="@Model.PageSize"
+                       asp-route-page="@(Model.CurrentPage + 1)"
+                       class="txn-page-link @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")"
+                       title="Next Page">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+
+</div>

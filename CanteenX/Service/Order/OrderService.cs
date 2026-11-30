@@ -115,6 +115,29 @@ namespace CanteenX.Service.Orders
         }
 
 
+        public async Task<ApiResponse<VerifyPickupResponseDto>> VerifyPickupQrAsync(string pickupToken,string token, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = CreateAuthorizedClient(token);
+                var response = await client.PostAsJsonAsync(
+                    "api/orders/verify-pickup",
+                    new { pickupToken },
+                    cancellationToken);
+
+                return await ReadApiResponseAsync<VerifyPickupResponseDto>(response, cancellationToken);
+            }
+            catch
+            {
+                return new ApiResponse<VerifyPickupResponseDto>
+                {
+                    Success = false,
+                    Message = "Unable to connect to server for pickup verification."
+                };
+            }
+        }
+
+
         private static async Task<ApiResponse<T>> ReadApiResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);

@@ -1,8 +1,10 @@
 ﻿using CanteenX.Models.Auth;
 using CanteenX.Models.CanteenOwner;
+using CanteenX.Models.Orders;
 using CanteenX.Services;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Text.Json;
 namespace CanteenX.Service.CanteenOwner
 {
     public class CanteenOwnerService : ICanteenOwnerService
@@ -89,6 +91,75 @@ namespace CanteenX.Service.CanteenOwner
             var response = await client.GetAsync($"api/CanteenStaff/canteen-profile", cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
             return await response.Content.ReadFromJsonAsync<CanteenProfileDto>(cancellationToken: cancellationToken);
+        }
+
+
+        public async Task<CanteenOwnerDashboardViewModel> GetDashboardAsync(string token,CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                if (!string.IsNullOrEmpty(token))
+                {
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+                var response = await client.GetAsync("api/CanteenStaff/dashboard", cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                    return new CanteenOwnerDashboardViewModel();
+
+                var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<CanteenOwnerDashboardViewModel>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return wrapper?.Data ?? new CanteenOwnerDashboardViewModel();
+            }
+            catch
+            {
+                return new CanteenOwnerDashboardViewModel();
+            }
+        }
+
+        public async Task<CanteenTransactionsViewModel> GetTransactionsAsync(string token,string? paymentStatus = null,string? search = null,
+         int page = 1,
+         int pageSize = 10,
+         CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                if (!string.IsNullOrEmpty(token))
+                {
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+
+                var queryParams = new List<string>
+        {
+            $"page={Math.Max(1, page)}",
+            $"pageSize={Math.Clamp(pageSize, 5, 5000)}"
+        };
+
+                if (!string.IsNullOrWhiteSpace(paymentStatus) && paymentStatus != "All")
+                    queryParams.Add($"paymentStatus={Uri.EscapeDataString(paymentStatus)}");
+                if (!string.IsNullOrWhiteSpace(search))
+                    queryParams.Add($"search={Uri.EscapeDataString(search.Trim())}");
+
+                var url = "api/CanteenStaff/transactions?" + string.Join("&", queryParams);
+
+                var response = await client.GetAsync(url, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                    return new CanteenTransactionsViewModel();
+
+                var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<CanteenTransactionsViewModel>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return wrapper?.Data ?? new CanteenTransactionsViewModel();
+            }
+            catch
+            {
+                return new CanteenTransactionsViewModel();
+            }
         }
 
     }
