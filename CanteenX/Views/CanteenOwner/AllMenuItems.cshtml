@@ -1,0 +1,940 @@
+﻿@inject IConfiguration Configuration
+@model CanteenX.Models.CanteenOwner.CanteenMenuItemsViewModel
+
+@{
+    ViewData["Title"] = "All Menu Items";
+    Layout = "_CanteenOwnerLayout";
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"]?.TrimEnd('/') ?? "";
+
+    int startRecord = Model.TotalRecords == 0 ? 0 : ((Model.CurrentPage - 1) * Model.PageSize) + 1;
+    int endRecord = Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalRecords);
+
+    var pageItems = new List<int?>();
+    if (Model.TotalPages <= 7)
+    {
+        for (int i = 1; i <= Model.TotalPages; i++) pageItems.Add(i);
+    }
+    else
+    {
+        pageItems.Add(1);
+        if (Model.CurrentPage > 3) pageItems.Add(null);
+
+        int winStart = Math.Max(2, Model.CurrentPage - 1);
+        int winEnd = Math.Min(Model.TotalPages - 1, Model.CurrentPage + 1);
+        for (int i = winStart; i <= winEnd; i++) pageItems.Add(i);
+
+        if (Model.CurrentPage < Model.TotalPages - 2) pageItems.Add(null);
+        pageItems.Add(Model.TotalPages);
+    }
+
+    string ResolveImg(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return "https://placehold.co/120x120/f1f5f9/64748b?text=Food";
+        return url.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? url
+            : $"{apiBaseUrl}/{url.TrimStart('/')}";
+    }
+}
+
+<style>
+    .mi-wrap {
+        padding: 8px 4px 48px;
+    }
+
+   
+
+    .mi-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 20px;
+        height: 100%;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    .mi-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        font-size: 1.2rem;
+    }
+
+    .mi-kpi-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 12px;
+    }
+
+    .mi-panel {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .mi-table th {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 13px 14px;
+        white-space: nowrap;
+    }
+
+    .mi-table td {
+        padding: 12px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+    }
+
+    .mi-table-loading {
+        opacity: 0.45;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+    }
+
+    .mi-thumb {
+        width: 54px;
+        height: 54px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .avail-badge {
+        padding: 5px 12px;
+        border-radius: 30px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .avail-yes {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .avail-no {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .btn-mi-action {
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        border-radius: 50px;
+    }
+
+    .mi-pagination-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-top: 16px;
+        margin-top: 8px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .mi-page-btn {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 11px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .mi-page-btn:hover:not(:disabled):not(.active) {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+
+    .mi-page-btn.active {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(13, 110, 253, 0.25);
+    }
+
+    .mi-page-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background: #f8fafc;
+    }
+
+    .mi-page-dots {
+        padding: 0 6px;
+        color: #94a3b8;
+        font-weight: 600;
+    }
+</style>
+
+<div class="container-fluid mi-wrap">
+
+   
+
+    <!-- 3 Summary KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="mi-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Total Menu Items</span>
+                    <div class="mi-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-grid-1x2-fill"></i>
+                    </div>
+                </div>
+                <div class="mi-kpi-value" id="kpiTotalItems">@Model.TotalItemsCount</div>
+                <small class="text-muted">Registered dishes & beverages</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="mi-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Available (In Stock)</span>
+                    <div class="mi-kpi-icon bg-success-subtle text-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                </div>
+                <div class="mi-kpi-value text-success" id="kpiAvailableItems">@Model.AvailableItemsCount</div>
+                <small class="text-muted">Visible to students for ordering</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="mi-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Out of Stock</span>
+                    <div class="mi-kpi-icon bg-danger-subtle text-danger">
+                        <i class="bi bi-slash-circle-fill"></i>
+                    </div>
+                </div>
+                <div class="mi-kpi-value text-danger" id="kpiOutOfStockItems">@Model.OutOfStockItemsCount</div>
+                <small class="text-muted">Currently unavailable items</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Availability Filter Bar -->
+    <div class="mi-panel mb-4">
+        <form id="miFilterForm" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted">Search Item</label>
+                <input type="text"
+                       id="miSearchInput"
+                       value="@Model.Search"
+                       class="form-control"
+                       placeholder="Search by Item name, ID, or Price..." />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted">Availability Status</label>
+                <select id="miAvailabilitySelect" class="form-select">
+                    <option value="All" selected="@(Model.SelectedAvailability == "All")">All Items</option>
+                    <option value="Available" selected="@(Model.SelectedAvailability == "Available")">Available (In Stock)</option>
+                    <option value="OutOfStock" selected="@(Model.SelectedAvailability == "OutOfStock")">Out of Stock</option>
+                </select>
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary fw-semibold w-100">
+                    <i class="bi bi-funnel me-1"></i> Filter
+                </button>
+                <button type="button" id="miResetBtn" class="btn btn-outline-secondary">
+                    Reset
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Menu Items Table Panel -->
+    <div class="mi-panel">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Menu Items List</h5>
+                <small class="text-muted" id="miMatchingCount">@Model.TotalRecords matching items found</small>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted small">Rows per page:</span>
+                <select id="miPageSizeSelect" class="form-select form-select-sm" style="width: auto; border-radius: 10px;">
+                    <option value="5" selected="@(Model.PageSize == 5)">5</option>
+                    <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                    <option value="25" selected="@(Model.PageSize == 25)">25</option>
+                    <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="miEmptyState" class="text-center py-5 text-muted @(Model.Items.Any() ? "d-none" : "")">
+            <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+            <div class="fw-semibold">No menu items found</div>
+            <small>Try clearing your filter or add a new item to your canteen menu.</small>
+        </div>
+
+        <!-- Table -->
+        <div id="miTableWrapper" class="table-responsive @(Model.Items.Any() ? "" : "d-none")">
+            <table class="table mi-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Item</th>
+                        <th>Price</th>
+                        <th>Availability</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="miTableBody">
+                    @foreach (var item in Model.Items)
+                    {
+                        var resolvedImg = ResolveImg(item.ImageUrl);
+
+                        <tr>
+                            <td class="fw-bold text-muted">#@item.MenuItemId</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="@resolvedImg" alt="@item.ItemName" class="mi-thumb" />
+                                    <div>
+                                        <div class="fw-bold text-dark">@item.ItemName</div>
+                                        <small class="text-muted">Menu ID: @item.MenuItemId</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="fw-bold text-dark text-nowrap">₹@item.NumericPrice.ToString("N2")</td>
+                            <td class="text-nowrap">
+                                @if (item.IsAvailable)
+                                {
+                                    <span class="avail-badge avail-yes">
+                                        <i class="bi bi-check-circle-fill"></i> Available
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="avail-badge avail-no">
+                                        <i class="bi bi-x-circle-fill"></i> Out of Stock
+                                    </span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary btn-mi-action js-view-item"
+                                            data-id="@item.MenuItemId"
+                                            data-name="@item.ItemName"
+                                            data-price="@item.NumericPrice.ToString("N2")"
+                                            data-available="@item.IsAvailable.ToString().ToLowerInvariant()"
+                                            data-img="@resolvedImg">
+                                        <i class="bi bi-eye"></i>View
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-mi-action js-edit-item"
+                                            data-id="@item.MenuItemId"
+                                            data-name="@item.ItemName"
+                                            data-raw-price="@item.Price"
+                                            data-available="@item.IsAvailable.ToString().ToLowerInvariant()"
+                                            data-img="@resolvedImg">
+                                        <i class="bi bi-pencil-square"></i>Edit
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-mi-action js-delete-item"
+                                            data-id="@item.MenuItemId"
+                                            data-name="@item.ItemName">
+                                        <i class="bi bi-trash"></i>Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div id="miPaginationBar" class="mi-pagination-bar @(Model.Items.Any() ? "" : "d-none")">
+            <div class="text-muted small" id="miPaginationInfo">
+                Showing <strong>@startRecord</strong> to <strong>@endRecord</strong> of <strong>@Model.TotalRecords</strong> items
+            </div>
+
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="miPaginationControls">
+                <button type="button"
+                        class="mi-page-btn js-mi-page-btn"
+                        data-page="@(Model.CurrentPage - 1)"
+                        @(Model.CurrentPage <= 1 ? "disabled" : "")>
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+
+                @foreach (var p in pageItems)
+                {
+                    if (!p.HasValue)
+                    {
+                        <span class="mi-page-dots">...</span>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="mi-page-btn js-mi-page-btn @(p.Value == Model.CurrentPage ? "active" : "")"
+                                data-page="@p.Value">
+                            @p.Value
+                        </button>
+                    }
+                }
+
+                <button type="button"
+                        class="mi-page-btn js-mi-page-btn"
+                        data-page="@(Model.CurrentPage + 1)"
+                        @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")>
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- 1. VIEW MENU ITEM MODAL -->
+<div class="modal fade" id="viewMenuItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Menu Item Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center pt-3 pb-4">
+                <img id="viewItemImg"
+                     src=""
+                     alt="Item Preview"
+                     class="rounded-4 border mb-3"
+                     style="width: 180px; height: 150px; object-fit: cover;" />
+
+                <div class="mb-1">
+                    <span class="badge bg-light text-muted border" id="viewItemId">#0</span>
+                </div>
+                <h4 class="fw-bold text-dark mb-1" id="viewItemName">-</h4>
+                <div class="fs-4 fw-extrabold text-success mb-3" id="viewItemPrice">₹0.00</div>
+                <div id="viewItemStatusBadge"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. EDIT MENU ITEM MODAL -->
+<div class="modal fade" id="editMenuItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form id="editMenuItemForm" enctype="multipart/form-data">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold">Edit Menu Item</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="hidden" id="editMenuItemId" name="MenuItemId" />
+
+                    <div class="text-center mb-3">
+                        <img id="editItemImgPreview"
+                             src=""
+                             alt="Current Image"
+                             class="rounded-3 border"
+                             style="width: 110px; height: 95px; object-fit: cover;" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Item Name</label>
+                        <input type="text"
+                               id="editItemName"
+                               name="ItemName"
+                               class="form-control"
+                               required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Price (₹)</label>
+                        <input type="number"
+                               step="0.01"
+                               min="1"
+                               id="editItemPrice"
+                               name="Price"
+                               class="form-control"
+                               required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Change Image (Optional)</label>
+                        <input type="file"
+                               id="editItemImageFile"
+                               name="ImageFile"
+                               accept=".jpg,.jpeg,.png,.webp"
+                               class="form-control" />
+                        <small class="text-muted">JPG, PNG, or WEBP (max 5MB)</small>
+                    </div>
+
+                    <div class="form-check form-switch">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="editItemIsAvailable" />
+                        <label class="form-check-label fw-semibold" for="editItemIsAvailable">
+                            Available for Ordering (In Stock)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" id="saveEditItemBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const listUrl = "@Url.Action("AllMenuItems", "CanteenOwner")";
+            const editUrl = "@Url.Action("EditMenuItem", "CanteenOwner")";
+            const deleteUrl = "@Url.Action("DeleteMenuItem", "CanteenOwner")";
+            const apiBaseUrl = "@apiBaseUrl";
+
+            const filterForm = document.getElementById("miFilterForm");
+            const searchInput = document.getElementById("miSearchInput");
+            const availabilitySelect = document.getElementById("miAvailabilitySelect");
+            const resetBtn = document.getElementById("miResetBtn");
+            const pageSizeSelect = document.getElementById("miPageSizeSelect");
+
+            const kpiTotalEl = document.getElementById("kpiTotalItems");
+            const kpiAvailEl = document.getElementById("kpiAvailableItems");
+            const kpiOutEl = document.getElementById("kpiOutOfStockItems");
+
+            const matchingCountEl = document.getElementById("miMatchingCount");
+            const emptyStateEl = document.getElementById("miEmptyState");
+            const tableWrapperEl = document.getElementById("miTableWrapper");
+            const tableBodyEl = document.getElementById("miTableBody");
+            const paginationBarEl = document.getElementById("miPaginationBar");
+            const paginationInfoEl = document.getElementById("miPaginationInfo");
+            const paginationControlsEl = document.getElementById("miPaginationControls");
+
+            let state = {
+                page: @Model.CurrentPage,
+                pageSize: @Model.PageSize,
+                availability: "@Html.Raw(Model.SelectedAvailability)",
+                search: "@Html.Raw((Model.Search ?? "").Replace("\"", "\\\""))"
+            };
+
+            function escapeHtml(val) {
+                return String(val ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function resolveImgUrl(url) {
+                if (!url) return "https://placehold.co/120x120/f1f5f9/64748b?text=Food";
+                if (/^https?:\/\//i.test(url)) return url;
+                return `${apiBaseUrl}/${url.replace(/^\/+/, "")}`;
+            }
+
+            function notify(title, text, icon) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title, text, icon, timer: 2200, showConfirmButton: false });
+                } else {
+                    alert(`${title}: ${text}`);
+                }
+            }
+
+            function buildPageList(totalPages, current) {
+                if (totalPages <= 7) {
+                    return Array.from({ length: totalPages }, (_, i) => i + 1);
+                }
+                const list = [1];
+                if (current > 3) list.push("...");
+
+                const start = Math.max(2, current - 1);
+                const end = Math.min(totalPages - 1, current + 1);
+                for (let i = start; i <= end; i++) list.push(i);
+
+                if (current < totalPages - 2) list.push("...");
+                list.push(totalPages);
+                return list;
+            }
+
+            function renderRows(items) {
+                tableBodyEl.innerHTML = items.map(item => {
+                    const id = item.menuItemId ?? item.MenuItemId;
+                    const name = item.itemName ?? item.ItemName ?? "";
+                    const rawPrice = item.price ?? item.Price ?? "0";
+                    const numPrice = Number(item.numericPrice ?? item.NumericPrice ?? rawPrice ?? 0).toFixed(2);
+                    const isAvail = Boolean(item.isAvailable ?? item.IsAvailable);
+                    const imgSrc = resolveImgUrl(item.imageUrl ?? item.ImageUrl);
+
+                    const badgeHtml = isAvail
+                        ? `<span class="avail-badge avail-yes"><i class="bi bi-check-circle-fill"></i> Available</span>`
+                        : `<span class="avail-badge avail-no"><i class="bi bi-x-circle-fill"></i> Out of Stock</span>`;
+
+                    return `
+                        <tr>
+                            <td class="fw-bold text-muted">#${id}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(name)}" class="mi-thumb" />
+                                    <div>
+                                        <div class="fw-bold text-dark">${escapeHtml(name)}</div>
+                                        <small class="text-muted">Menu ID: ${id}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="fw-bold text-dark text-nowrap">₹${numPrice}</td>
+                            <td class="text-nowrap">${badgeHtml}</td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary btn-mi-action js-view-item"
+                                            data-id="${id}"
+                                            data-name="${escapeHtml(name)}"
+                                            data-price="${numPrice}"
+                                            data-available="${isAvail}"
+                                            data-img="${escapeHtml(imgSrc)}">
+                                        <i class="bi bi-eye"></i>View
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-mi-action js-edit-item"
+                                            data-id="${id}"
+                                            data-name="${escapeHtml(name)}"
+                                            data-raw-price="${escapeHtml(rawPrice)}"
+                                            data-available="${isAvail}"
+                                            data-img="${escapeHtml(imgSrc)}">
+                                        <i class="bi bi-pencil-square"></i>Edit
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-mi-action js-delete-item"
+                                            data-id="${id}"
+                                            data-name="${escapeHtml(name)}">
+                                        <i class="bi bi-trash"></i>Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join("");
+            }
+
+            function renderPagination(currentPage, pageSize, totalRecords, totalPages) {
+                const startRecord = totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+                const endRecord = Math.min(currentPage * pageSize, totalRecords);
+
+                paginationInfoEl.innerHTML =
+                    `Showing <strong>${startRecord}</strong> to <strong>${endRecord}</strong> of <strong>${totalRecords}</strong> items`;
+
+                const pages = buildPageList(totalPages, currentPage);
+                let html = `
+                    <button type="button"
+                            class="mi-page-btn js-mi-page-btn"
+                            data-page="${currentPage - 1}"
+                            ${currentPage <= 1 ? "disabled" : ""}>
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                `;
+
+                pages.forEach(p => {
+                    if (p === "...") {
+                        html += `<span class="mi-page-dots">...</span>`;
+                    } else {
+                        html += `
+                            <button type="button"
+                                    class="mi-page-btn js-mi-page-btn ${p === currentPage ? "active" : ""}"
+                                    data-page="${p}">
+                                ${p}
+                            </button>
+                        `;
+                    }
+                });
+
+                html += `
+                    <button type="button"
+                            class="mi-page-btn js-mi-page-btn"
+                            data-page="${currentPage + 1}"
+                            ${currentPage >= totalPages ? "disabled" : ""}>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                `;
+
+                paginationControlsEl.innerHTML = html;
+            }
+
+            async function fetchMenuItems(pushHistory = true) {
+                const params = new URLSearchParams({
+                    availability: state.availability,
+                    search: state.search,
+                    page: state.page.toString(),
+                    pageSize: state.pageSize.toString()
+                });
+
+                tableBodyEl.classList.add("mi-table-loading");
+
+                try {
+                    const res = await fetch(`${listUrl}?${params.toString()}`, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" }
+                    });
+                    if (!res.ok) return;
+
+                    const data = await res.json();
+                    const items = data.items ?? data.Items ?? [];
+                    const totalRecords = data.totalRecords ?? data.TotalRecords ?? 0;
+                    const currentPage = data.currentPage ?? data.CurrentPage ?? 1;
+                    const pageSize = data.pageSize ?? data.PageSize ?? state.pageSize;
+                    const totalPages = data.totalPages ?? data.TotalPages ?? 1;
+
+                    state.page = currentPage;
+                    state.pageSize = pageSize;
+
+                    if (kpiTotalEl) kpiTotalEl.textContent = data.totalItemsCount ?? data.TotalItemsCount ?? 0;
+                    if (kpiAvailEl) kpiAvailEl.textContent = data.availableItemsCount ?? data.AvailableItemsCount ?? 0;
+                    if (kpiOutEl) kpiOutEl.textContent = data.outOfStockItemsCount ?? data.OutOfStockItemsCount ?? 0;
+
+                    matchingCountEl.textContent = `${totalRecords} matching items found`;
+
+                    if (items.length === 0) {
+                        emptyStateEl.classList.remove("d-none");
+                        tableWrapperEl.classList.add("d-none");
+                        paginationBarEl.classList.add("d-none");
+                    } else {
+                        emptyStateEl.classList.add("d-none");
+                        tableWrapperEl.classList.remove("d-none");
+                        paginationBarEl.classList.remove("d-none");
+
+                        renderRows(items);
+                        renderPagination(currentPage, pageSize, totalRecords, totalPages);
+                    }
+
+                    if (pushHistory) {
+                        window.history.pushState({ ...state }, "", `${listUrl}?${params.toString()}`);
+                    }
+                } catch (err) {
+                    console.error("Failed to fetch menu items:", err);
+                } finally {
+                    tableBodyEl.classList.remove("mi-table-loading");
+                }
+            }
+
+            // Pagination Clicks
+            paginationControlsEl.addEventListener("click", function (e) {
+                const btn = e.target.closest(".js-mi-page-btn");
+                if (!btn || btn.disabled || btn.classList.contains("active")) return;
+
+                const target = parseInt(btn.dataset.page, 10);
+                if (!isNaN(target) && target > 0) {
+                    state.page = target;
+                    fetchMenuItems(true);
+                }
+            });
+
+            // Page Size Change
+            if (pageSizeSelect) {
+                pageSizeSelect.addEventListener("change", function () {
+                    state.pageSize = parseInt(this.value, 10) || 10;
+                    state.page = 1;
+                    fetchMenuItems(true);
+                });
+            }
+
+            // Filter Submit & Reset
+            if (filterForm) {
+                filterForm.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    state.search = (searchInput?.value || "").trim();
+                    state.availability = availabilitySelect?.value || "All";
+                    state.page = 1;
+                    fetchMenuItems(true);
+                });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener("click", function () {
+                    if (searchInput) searchInput.value = "";
+                    if (availabilitySelect) availabilitySelect.value = "All";
+                    state.search = "";
+                    state.availability = "All";
+                    state.page = 1;
+                    fetchMenuItems(true);
+                });
+            }
+
+            // VIEW / EDIT / DELETE Button Delegation
+            tableBodyEl.addEventListener("click", async function (e) {
+                // 1. VIEW
+                const viewBtn = e.target.closest(".js-view-item");
+                if (viewBtn) {
+                    document.getElementById("viewItemImg").src = viewBtn.dataset.img;
+                    document.getElementById("viewItemId").textContent = `Menu ID #${viewBtn.dataset.id}`;
+                    document.getElementById("viewItemName").textContent = viewBtn.dataset.name;
+                    document.getElementById("viewItemPrice").textContent = `₹${viewBtn.dataset.price}`;
+
+                    const isAvail = viewBtn.dataset.available === "true";
+                    document.getElementById("viewItemStatusBadge").innerHTML = isAvail
+                        ? `<span class="avail-badge avail-yes"><i class="bi bi-check-circle-fill"></i> Available in Canteen</span>`
+                        : `<span class="avail-badge avail-no"><i class="bi bi-x-circle-fill"></i> Out of Stock</span>`;
+
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById("viewMenuItemModal")).show();
+                    return;
+                }
+
+                // 2. EDIT
+                const editBtn = e.target.closest(".js-edit-item");
+                if (editBtn) {
+                    document.getElementById("editMenuItemId").value = editBtn.dataset.id;
+                    document.getElementById("editItemName").value = editBtn.dataset.name;
+                    document.getElementById("editItemPrice").value = editBtn.dataset.rawPrice;
+                    document.getElementById("editItemIsAvailable").checked = editBtn.dataset.available === "true";
+                    document.getElementById("editItemImgPreview").src = editBtn.dataset.img;
+                    document.getElementById("editItemImageFile").value = "";
+
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById("editMenuItemModal")).show();
+                    return;
+                }
+
+                // 3. DELETE
+                const delBtn = e.target.closest(".js-delete-item");
+                if (delBtn) {
+                    const itemId = delBtn.dataset.id;
+                    const itemName = delBtn.dataset.name;
+
+                    let confirmed = false;
+                    if (typeof Swal !== "undefined") {
+                        const res = await Swal.fire({
+                            title: "Delete Menu Item?",
+                            text: `Are you sure you want to delete "${itemName}"?`,
+                            icon: "warning",
+                            showCancelButton: true,
+                            confirmButtonColor: "#dc3545",
+                            confirmButtonText: "Yes, Delete"
+                        });
+                        confirmed = res.isConfirmed;
+                    } else {
+                        confirmed = confirm(`Are you sure you want to delete "${itemName}"?`);
+                    }
+
+                    if (!confirmed) return;
+
+                    const formData = new FormData();
+                    formData.append("menuItemId", itemId);
+
+                    const res = await fetch(deleteUrl, {
+                        method: "POST",
+                        body: formData
+                    });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        notify("Deleted", data.message, "success");
+                        fetchMenuItems(false);
+                    } else {
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire("Cannot Delete", data.message, "error");
+                        } else {
+                            alert(data.message);
+                        }
+                    }
+                }
+            });
+
+            // Live Image Preview inside Edit Modal
+            const editImageInput = document.getElementById("editItemImageFile");
+            if (editImageInput) {
+                editImageInput.addEventListener("change", function () {
+                    const file = this.files && this.files[0];
+                    if (file) {
+                        document.getElementById("editItemImgPreview").src = URL.createObjectURL(file);
+                    }
+                });
+            }
+
+            // Submit Edit Form via AJAX
+            const editForm = document.getElementById("editMenuItemForm");
+            if (editForm) {
+                editForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+
+                    const saveBtn = document.getElementById("saveEditItemBtn");
+                    saveBtn.disabled = true;
+                    saveBtn.textContent = "Saving...";
+
+                    try {
+                        const formData = new FormData(editForm);
+                        formData.set("IsAvailable", document.getElementById("editItemIsAvailable").checked.toString());
+
+                        const res = await fetch(editUrl, {
+                            method: "POST",
+                            body: formData
+                        });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById("editMenuItemModal")).hide();
+                            notify("Updated", data.message, "success");
+                            fetchMenuItems(false);
+                        } else {
+                            if (typeof Swal !== "undefined") {
+                                Swal.fire("Update Failed", data.message, "error");
+                            } else {
+                                alert(data.message);
+                            }
+                        }
+                    } finally {
+                        saveBtn.disabled = false;
+                        saveBtn.textContent = "Save Changes";
+                    }
+                });
+            }
+
+            // Browser Back / Forward Support
+            window.addEventListener("popstate", function () {
+                const urlParams = new URLSearchParams(window.location.search);
+                state.search = urlParams.get("search") || "";
+                state.availability = urlParams.get("availability") || "All";
+                state.page = parseInt(urlParams.get("page") || "1", 10);
+                state.pageSize = parseInt(urlParams.get("pageSize") || "10", 10);
+
+                if (searchInput) searchInput.value = state.search;
+                if (availabilitySelect) availabilitySelect.value = state.availability;
+                if (pageSizeSelect) pageSizeSelect.value = state.pageSize.toString();
+
+                fetchMenuItems(false);
+            });
+        })();
+    </script>
+}

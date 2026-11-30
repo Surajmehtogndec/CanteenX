@@ -12,8 +12,18 @@ namespace CanteenX.Service.CanteenOwner
         Task<CanteenTransactionsViewModel> GetTransactionsAsync(string token, string? paymentStatus = null,
             string? search = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
 
+        Task<CanteenOrderHistoryViewModel> GetOrderHistoryAsync(string token, string? stage = null, string? search = null,
+            int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
 
 
+        Task<CanteenMenuItemsViewModel> GetAllMenuItemsAsync(string token, string? availability = null, string? search = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> UpdateMenuItemAsync(string token, EditMenuItemInputModel input, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> DeleteMenuItemAsync(string token, int menuItemId, CancellationToken cancellationToken = default);
 
+        Task<CanteenMonthlyReportViewModel> GetMonthlyReportAsync(string token, int? year = null, int? month = null, CancellationToken cancellationToken = default);
+        Task<CanteenOwnerMyProfileViewModel> GetMyProfileAsync(string token, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> UpdateMyProfileAsync(string token, UpdateMyProfileInputModel input, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> ToggleCanteenStatusAsync(string token, bool isActive, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> ChangePasswordAsync(string token, ChangePasswordInputModel input, CancellationToken cancellationToken = default);
     }
 }

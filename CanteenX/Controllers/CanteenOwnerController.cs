@@ -29,24 +29,24 @@ namespace CanteenX.Controllers
       
         public IActionResult CanteenOwnerAccounts() => View();
 
-        [HttpGet]
-        public async Task<IActionResult> Profile(CancellationToken cancellationToken)
-        {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var token = GetAccessToken();
+        //[HttpGet]
+        //public async Task<IActionResult> Profile(CancellationToken cancellationToken)
+        //{
+        //    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        //    var token = GetAccessToken();
 
-            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
-                return RedirectToAction("Login", "Account");
+        //    if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+        //        return RedirectToAction("Login", "Account");
 
-            var profileData = await _canteenOwnerService.GetCanteenProfileDataAsync(userId, token, cancellationToken);
-            if (profileData == null)
-            {
-                TempData["ErrorMessage"] = "Could not retrieve profile data.";
-                return View(new CanteenProfileDto());
-            }
+        //    var profileData = await _canteenOwnerService.GetCanteenProfileDataAsync(userId, token, cancellationToken);
+        //    if (profileData == null)
+        //    {
+        //        TempData["ErrorMessage"] = "Could not retrieve profile data.";
+        //        return View(new CanteenProfileDto());
+        //    }
 
-            return View(profileData);
-        }
+        //    return View(profileData);
+        //}
 
         [HttpGet]
         public async Task<IActionResult> Logout()
@@ -197,13 +197,9 @@ namespace CanteenX.Controllers
             var model = await _canteenOwnerService.GetDashboardAsync(token, cancellationToken);
             return View(model);
         }
+
         [HttpGet]
-        public async Task<IActionResult> Transactions(
-          string? paymentStatus,
-          string? search,
-          int page = 1,
-          int pageSize = 10,
-          CancellationToken cancellationToken = default)
+        public async Task<IActionResult> Transactions(string? paymentStatus,string? search,int page = 1,int pageSize = 10,CancellationToken cancellationToken = default)
         {
             var token = HttpContext.Items["CanteenX_NewJwt"] as string
                         ?? Request.Cookies["jwt_token"]
@@ -224,50 +220,150 @@ namespace CanteenX.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> ExportTransactionsCsv(
-            string? paymentStatus,
-            string? search,
-            CancellationToken cancellationToken = default)
+        public async Task<IActionResult> OrderHistory(string? stage,string? search,int page = 1,int pageSize = 10,CancellationToken cancellationToken = default)
         {
             var token = HttpContext.Items["CanteenX_NewJwt"] as string
                         ?? Request.Cookies["jwt_token"]
                         ?? string.Empty;
 
-            var data = await _canteenOwnerService.GetTransactionsAsync(
+            var model = await _canteenOwnerService.GetOrderHistoryAsync(
                 token,
-                paymentStatus,
+                stage,
                 search,
-                page: 1,
-                pageSize: 5000,
+                page,
+                pageSize,
                 cancellationToken);
 
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Transaction Ref,Razorpay Order ID,Order ID,Canteen Order ID,Items,Method,Amount (INR),Payment Status,Order Stage,Date & Time (IST)");
+            model.SelectedStage = string.IsNullOrWhiteSpace(stage) ? "All" : stage;
+            model.Search = search;
 
-            static string CsvEscape(string? val) =>
-                $"\"{(val ?? string.Empty).Replace("\"", "\"\"")}\"";
-
-            foreach (var t in data.Transactions)
+            // JavaScript fetch() call par JSON return karein (bina page reload ke)
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {
-                var istTime = t.CreatedAt.AddMinutes(330).ToString("dd MMM yyyy hh:mm tt");
-                var method = string.IsNullOrWhiteSpace(t.PaymentMethod) ? t.Provider : t.PaymentMethod;
-
-                sb.AppendLine(string.Join(",",
-                    CsvEscape(t.TransactionRef),
-                    CsvEscape(t.RazorPayOrderId),
-                    t.OrderId,
-                    t.CanteenOrderId,
-                    CsvEscape(t.ItemsSummary),
-                    CsvEscape(method),
-                    t.Amount.ToString("F2"),
-                    CsvEscape(t.PaymentStatus),
-                    CsvEscape(t.OrderStage),
-                    CsvEscape(istTime)));
+                return Json(model);
             }
 
-            var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
-            var fileName = $"CanteenTransactions_{DateTime.Now:yyyyMMdd_HHmm}.csv";
-            return File(bytes, "text/csv", fileName);
+            return View(model);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> AllMenuItems(string? availability,string? search,int page = 1,int pageSize = 10,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var model = await _canteenOwnerService.GetAllMenuItemsAsync(
+                token,
+                availability,
+                search,
+                page,
+                pageSize,
+                cancellationToken);
+
+            model.SelectedAvailability = string.IsNullOrWhiteSpace(availability) ? "All" : availability;
+            model.Search = search;
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            {
+                return Json(model);
+            }
+
+            return View(model);
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> EditMenuItem([FromForm] EditMenuItemInputModel input,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _canteenOwnerService.UpdateMenuItemAsync(token, input, cancellationToken);
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteMenuItem(
+        int menuItemId,
+        CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _canteenOwnerService.DeleteMenuItemAsync(token, menuItemId, cancellationToken);
+            return Json(new { success, message });
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> MonthlyReports(int? year,int? month,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var model = await _canteenOwnerService.GetMonthlyReportAsync(
+                token,
+                year,
+                month,
+                cancellationToken);
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            {
+                return Json(model);
+            }
+
+            return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> MyProfile(CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var model = await _canteenOwnerService.GetMyProfileAsync(token, cancellationToken);
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateMyProfile([FromForm] UpdateMyProfileInputModel input,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _canteenOwnerService.UpdateMyProfileAsync(token, input, cancellationToken);
+            return Json(new { success, message });
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> ToggleCanteenStatus(bool isActive,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _canteenOwnerService.ToggleCanteenStatusAsync(token, isActive, cancellationToken);
+            return Json(new { success, message, isActive });
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordInputModel input,CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _canteenOwnerService.ChangePasswordAsync(token, input, cancellationToken);
+            return Json(new { success, message });
+        }
+
     }
 }

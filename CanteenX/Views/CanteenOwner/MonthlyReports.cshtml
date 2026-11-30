@@ -1,0 +1,477 @@
+﻿@using System.Globalization
+@using System.Text.Json
+@model CanteenX.Models.CanteenOwner.CanteenMonthlyReportViewModel
+
+@{
+    ViewData["Title"] = "Monthly Reports";
+     Layout = "_CanteenOwnerLayout";
+    var currentIstYear = DateTime.UtcNow.AddMinutes(330).Year;
+    var selectedYear = Model.Year > 0 ? Model.Year : currentIstYear;
+    var selectedMonth = Model.Month > 0 ? Model.Month : DateTime.UtcNow.AddMinutes(330).Month;
+
+    var dailyJson = JsonSerializer.Serialize(Model.DailyStats);
+}
+
+<style>
+    .mr-wrap {
+        padding: 8px 4px 48px;
+    }
+
+   
+    .mr-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 20px;
+        height: 100%;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    .mr-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        font-size: 1.2rem;
+    }
+
+    .mr-kpi-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 12px;
+    }
+
+    .mr-panel {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .mr-loading {
+        opacity: 0.5;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+    }
+
+    .mr-table th {
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 12px 14px;
+        white-space: nowrap;
+    }
+
+    .mr-table td {
+        padding: 12px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+    }
+
+    .rank-pill {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-weight: 700;
+        font-size: 0.8rem;
+        display: grid;
+        place-items: center;
+    }
+
+    @@media print {
+        .no-print {
+            display: none !important;
+        }
+        .mr-panel, .mr-kpi-card {
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+        }
+    }
+</style>
+
+<div class="container-fluid mr-wrap" id="monthlyReportRoot">
+
+  
+
+    <!-- 4 Monthly KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="mr-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Monthly Revenue</span>
+                    <div class="mr-kpi-icon bg-success-subtle text-success">
+                        <i class="bi bi-currency-rupee"></i>
+                    </div>
+                </div>
+                <div class="mr-kpi-value text-success" id="kpiMonthlyRevenue">₹@Model.TotalRevenue.ToString("N2")</div>
+                <small id="kpiGrowthText" class="@(Model.RevenueGrowthPercent >= 0 ? "text-success" : "text-danger") fw-semibold">
+                    @(Model.RevenueGrowthPercent >= 0 ? "+" : "")@Model.RevenueGrowthPercent% vs previous month
+                </small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="mr-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Paid Orders</span>
+                    <div class="mr-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-bag-check-fill"></i>
+                    </div>
+                </div>
+                <div class="mr-kpi-value" id="kpiPaidOrders">@Model.PaidOrdersCount</div>
+                <small class="text-muted" id="kpiItemsSold">@Model.TotalItemsSold total items served</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="mr-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Average Order Value</span>
+                    <div class="mr-kpi-icon bg-info-subtle text-info">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                </div>
+                <div class="mr-kpi-value" id="kpiAvgOrder">₹@Model.AverageOrderValue.ToString("N2")</div>
+                <small class="text-muted">Per paid student order</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="mr-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Peak Sales Day</span>
+                    <div class="mr-kpi-icon bg-warning-subtle text-warning">
+                        <i class="bi bi-trophy-fill"></i>
+                    </div>
+                </div>
+                <div class="mr-kpi-value" id="kpiPeakRev">₹@Model.PeakDayRevenue.ToString("N0")</div>
+                <small class="text-muted fw-semibold" id="kpiPeakDay">@Model.PeakDayLabel</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Revenue Chart + Top Selling Items & Payment Modes -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="mr-panel h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Daily Revenue Trend</h5>
+                        <small class="text-muted">Day-by-day paid collection across the selected month</small>
+                    </div>
+                </div>
+                <div style="height: 290px;">
+                    <canvas id="monthlyRevenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="mr-panel mb-4">
+                <h6 class="fw-bold mb-3">Top 5 Selling Items</h6>
+                <div id="mrTopItemsContainer">
+                    @if (!Model.TopItems.Any())
+                    {
+                        <p class="text-muted small mb-0">No items sold in this month.</p>
+                    }
+                    else
+                    {
+                        int rank = 1;
+                        @foreach (var item in Model.TopItems)
+                        {
+                            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="rank-pill">#@rank</span>
+                                    <div>
+                                        <div class="fw-semibold text-dark small">@item.ItemName</div>
+                                        <small class="text-muted">@item.TotalSoldQty sold (@item.RevenueSharePercent%)</small>
+                                    </div>
+                                </div>
+                                <span class="fw-bold text-success small">₹@item.TotalRevenue.ToString("N0")</span>
+                            </div>
+                            rank++;
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="mr-panel">
+                <h6 class="fw-bold mb-3">Payment Methods</h6>
+                <div id="mrPaymentMethodsContainer">
+                    @if (!Model.PaymentMethods.Any())
+                    {
+                        <p class="text-muted small mb-0">No payment records for this month.</p>
+                    }
+                    else
+                    {
+                        @foreach (var pm in Model.PaymentMethods)
+                        {
+                            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                                <div>
+                                    <span class="badge bg-primary-subtle text-primary">@pm.Method</span>
+                                    <small class="text-muted ms-2">@pm.OrdersCount orders</small>
+                                </div>
+                                <span class="fw-bold text-dark small">₹@pm.TotalAmount.ToString("N2")</span>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Day-by-Day Monthly Statement Table -->
+    <div class="mr-panel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Day-by-Day Sales Statement</h5>
+                <small class="text-muted">Complete daily breakdown for accounting & reconciliation</small>
+            </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 440px;">
+            <table class="table mr-table mb-0">
+                <thead class="sticky-top">
+                    <tr>
+                        <th>Date</th>
+                        <th>Paid Orders</th>
+                        <th>Items Sold</th>
+                        <th class="text-end">Daily Revenue</th>
+                    </tr>
+                </thead>
+                <tbody id="mrDailyTableBody">
+                    @foreach (var day in Model.DailyStats)
+                    {
+                        <tr class="@(day.Revenue > 0 ? "" : "text-muted")">
+                            <td class="fw-semibold">@day.FullDate</td>
+                            <td>@day.PaidOrdersCount</td>
+                            <td>@day.ItemsSold</td>
+                            <td class="text-end fw-bold @(day.Revenue > 0 ? "text-success" : "text-muted")">
+                                ₹@day.Revenue.ToString("N2")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const reportUrl = "@Url.Action("MonthlyReports", "CanteenOwner")";
+            const exportBaseUrl = "@Url.Action("ExportMonthlyReportCsv", "CanteenOwner")";
+
+            const rootEl = document.getElementById("monthlyReportRoot");
+            const monthSelect = document.getElementById("mrMonthSelect");
+            const yearSelect = document.getElementById("mrYearSelect");
+            const exportCsvLink = document.getElementById("mrExportCsvLink");
+
+            let initialDaily = @Html.Raw(dailyJson);
+            let revenueChart = null;
+
+            function escapeHtml(val) {
+                return String(val ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+
+            function renderChart(dailyStats) {
+                const canvas = document.getElementById("monthlyRevenueChart");
+                if (!canvas || typeof Chart === "undefined") return;
+
+                const labels = dailyStats.map(d => d.dateLabel ?? d.DateLabel);
+                const values = dailyStats.map(d => Number(d.revenue ?? d.Revenue ?? 0));
+
+                if (revenueChart) {
+                    revenueChart.data.labels = labels;
+                    revenueChart.data.datasets[0].data = values;
+                    revenueChart.update();
+                    return;
+                }
+
+                revenueChart = new Chart(canvas, {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: "Daily Revenue (₹)",
+                            data: values,
+                            backgroundColor: "rgba(13, 110, 253, 0.82)",
+                            hoverBackgroundColor: "rgba(13, 110, 253, 1)",
+                            borderRadius: 6,
+                            maxBarThickness: 22
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => ` ₹${Number(ctx.parsed.y || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 15 }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: "#f1f5f9" },
+                                ticks: {
+                                    callback: val => `₹${val}`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function updateReportUI(data) {
+                const monthName = data.monthName ?? data.MonthName ?? "";
+                const totalRev = Number(data.totalRevenue ?? data.TotalRevenue ?? 0);
+                const growth = Number(data.revenueGrowthPercent ?? data.RevenueGrowthPercent ?? 0);
+                const paidOrders = data.paidOrdersCount ?? data.PaidOrdersCount ?? 0;
+                const itemsSold = data.totalItemsSold ?? data.TotalItemsSold ?? 0;
+                const avgOrder = Number(data.averageOrderValue ?? data.AverageOrderValue ?? 0);
+                const peakRev = Number(data.peakDayRevenue ?? data.PeakDayRevenue ?? 0);
+                const peakDay = data.peakDayLabel ?? data.PeakDayLabel ?? "No sales yet";
+
+                document.getElementById("mrPeriodBadge").textContent = monthName;
+                document.getElementById("kpiMonthlyRevenue").textContent =
+                    `₹${totalRev.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+                const growthEl = document.getElementById("kpiGrowthText");
+                growthEl.textContent = `${growth >= 0 ? "+" : ""}${growth}% vs previous month`;
+                growthEl.className = `${growth >= 0 ? "text-success" : "text-danger"} fw-semibold`;
+
+                document.getElementById("kpiPaidOrders").textContent = paidOrders;
+                document.getElementById("kpiItemsSold").textContent = `${itemsSold} total items served`;
+                document.getElementById("kpiAvgOrder").textContent =
+                    `₹${avgOrder.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                document.getElementById("kpiPeakRev").textContent = `₹${peakRev.toLocaleString("en-IN")}`;
+                document.getElementById("kpiPeakDay").textContent = peakDay;
+
+                // Top Items
+                const topItems = data.topItems ?? data.TopItems ?? [];
+                const topContainer = document.getElementById("mrTopItemsContainer");
+                if (!topItems.length) {
+                    topContainer.innerHTML = `<p class="text-muted small mb-0">No items sold in this month.</p>`;
+                } else {
+                    topContainer.innerHTML = topItems.map((item, idx) => {
+                        const name = escapeHtml(item.itemName ?? item.ItemName);
+                        const qty = item.totalSoldQty ?? item.TotalSoldQty ?? 0;
+                        const share = item.revenueSharePercent ?? item.RevenueSharePercent ?? 0;
+                        const rev = Number(item.totalRevenue ?? item.TotalRevenue ?? 0).toLocaleString("en-IN");
+                        return `
+                            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="rank-pill">#${idx + 1}</span>
+                                    <div>
+                                        <div class="fw-semibold text-dark small">${name}</div>
+                                        <small class="text-muted">${qty} sold (${share}%)</small>
+                                    </div>
+                                </div>
+                                <span class="fw-bold text-success small">₹${rev}</span>
+                            </div>
+                        `;
+                    }).join("");
+                }
+
+                // Payment Methods
+                const methods = data.paymentMethods ?? data.PaymentMethods ?? [];
+                const pmContainer = document.getElementById("mrPaymentMethodsContainer");
+                if (!methods.length) {
+                    pmContainer.innerHTML = `<p class="text-muted small mb-0">No payment records for this month.</p>`;
+                } else {
+                    pmContainer.innerHTML = methods.map(pm => {
+                        const mName = escapeHtml(pm.method ?? pm.Method);
+                        const cnt = pm.ordersCount ?? pm.OrdersCount ?? 0;
+                        const amt = Number(pm.totalAmount ?? pm.TotalAmount ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+                        return `
+                            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                                <div>
+                                    <span class="badge bg-primary-subtle text-primary">${mName}</span>
+                                    <small class="text-muted ms-2">${cnt} orders</small>
+                                </div>
+                                <span class="fw-bold text-dark small">₹${amt}</span>
+                            </div>
+                        `;
+                    }).join("");
+                }
+
+                // Daily Table
+                const dailyStats = data.dailyStats ?? data.DailyStats ?? [];
+                const tbody = document.getElementById("mrDailyTableBody");
+                tbody.innerHTML = dailyStats.map(d => {
+                    const fullDate = escapeHtml(d.fullDate ?? d.FullDate);
+                    const ordersCnt = d.paidOrdersCount ?? d.PaidOrdersCount ?? 0;
+                    const sold = d.itemsSold ?? d.ItemsSold ?? 0;
+                    const rev = Number(d.revenue ?? d.Revenue ?? 0);
+                    return `
+                        <tr class="${rev > 0 ? "" : "text-muted"}">
+                            <td class="fw-semibold">${fullDate}</td>
+                            <td>${ordersCnt}</td>
+                            <td>${sold}</td>
+                            <td class="text-end fw-bold ${rev > 0 ? "text-success" : "text-muted"}">
+                                ₹${rev.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                        </tr>
+                    `;
+                }).join("");
+
+                renderChart(dailyStats);
+            }
+
+            async function loadMonthlyReport() {
+                const year = yearSelect.value;
+                const month = monthSelect.value;
+                const params = new URLSearchParams({ year, month });
+
+                if (exportCsvLink) {
+                    exportCsvLink.href = `${exportBaseUrl}?${params.toString()}`;
+                }
+
+                rootEl.classList.add("mr-loading");
+                try {
+                    const res = await fetch(`${reportUrl}?${params.toString()}`, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" }
+                    });
+                    if (!res.ok) return;
+
+                    const data = await res.json();
+                    updateReportUI(data);
+                    window.history.pushState({ year, month }, "", `${reportUrl}?${params.toString()}`);
+                } catch (err) {
+                    console.error("Failed to fetch monthly report:", err);
+                } finally {
+                    rootEl.classList.remove("mr-loading");
+                }
+            }
+
+            monthSelect?.addEventListener("change", loadMonthlyReport);
+            yearSelect?.addEventListener("change", loadMonthlyReport);
+
+            // Initial Chart Render
+            renderChart(initialDaily);
+        })();
+    </script>
+}

@@ -1,0 +1,448 @@
+﻿@inject IConfiguration Configuration
+@model CanteenX.Models.CanteenOwner.CanteenOwnerMyProfileViewModel
+
+@{
+    ViewData["Title"] = "My Profile";
+    Layout = "_CanteenOwnerLayout";
+    var apiBaseUrl = Configuration["ApiSettings:BaseUrl"]?.TrimEnd('/') ?? "";
+
+    var resolvedImg = string.IsNullOrWhiteSpace(Model.ImageUrl)
+        ? "https://placehold.co/240x240/1e293b/ffffff?text=Canteen"
+        : Model.ImageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? Model.ImageUrl
+            : $"{apiBaseUrl}/{Model.ImageUrl.TrimStart('/')}";
+
+    var joinedText = Model.CreatedAt.HasValue
+        ? Model.CreatedAt.Value.AddMinutes(330).ToString("dd MMM yyyy")
+        : "Active Partner";
+}
+
+<style>
+    .mp-wrap {
+        padding: 8px 4px 48px;
+    }
+
+   
+
+    .mp-card {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 24px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .mp-avatar-wrap {
+        position: relative;
+        width: 116px;
+        height: 116px;
+        margin: 0 auto 14px;
+    }
+
+    .mp-avatar {
+        width: 116px;
+        height: 116px;
+        border-radius: 24px;
+        object-fit: cover;
+        border: 3px solid #ffffff;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+        background: #f8fafc;
+    }
+
+    .mp-camera-btn {
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #0d6efd;
+        color: #ffffff;
+        border: 2px solid #ffffff;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(13, 110, 253, 0.3);
+        transition: transform 0.15s ease;
+    }
+
+    .mp-camera-btn:hover {
+        transform: scale(1.06);
+    }
+
+    .mp-meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.88rem;
+    }
+
+    .mp-meta-row:last-child {
+        border-bottom: none;
+    }
+
+    .mp-status-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 14px 16px;
+    }
+
+    .mp-section-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+</style>
+
+<div class="container-fluid mp-wrap">
+
+  
+
+    <div class="row g-4">
+
+        <!-- Left Column: Profile Summary & Live Status Toggle -->
+        <div class="col-lg-4">
+            <div class="mp-card text-center">
+                <div class="mp-avatar-wrap">
+                    <img id="profileAvatarPreview" src="@resolvedImg" alt="@Model.CanteenName" class="mp-avatar" />
+                    <label for="canteenImageInput" class="mp-camera-btn" title="Change Canteen Photo">
+                        <i class="bi bi-camera-fill"></i>
+                    </label>
+                </div>
+
+                <h4 class="fw-bold text-dark mb-0" id="cardCanteenTitle">@Model.CanteenName</h4>
+                <p class="text-muted small mb-3" id="cardOwnerSubtitle">
+                    Owned by @(string.IsNullOrWhiteSpace(Model.FullName) ? Model.UserName : Model.FullName)
+                </p>
+
+                <!-- Live Open / Offline Switch -->
+                <div class="mp-status-box d-flex justify-content-between align-items-center text-start mb-4">
+                    <div>
+                        <div class="fw-bold small text-dark">Accepting Orders</div>
+                        <small id="statusHelperText" class="@(Model.IsActive ? "text-success" : "text-secondary") fw-semibold">
+                            @(Model.IsActive ? "Open & Live for Students" : "Currently Offline")
+                        </small>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               role="switch"
+                               id="liveCanteenToggle"
+                               style="width: 2.8em; height: 1.4em; cursor: pointer;"
+                               @(Model.IsActive ? "checked" : "") />
+                    </div>
+                </div>
+
+                <!-- Summary Metadata -->
+                <div class="text-start">
+                    <div class="mp-meta-row">
+                        <span class="text-muted">Canteen ID</span>
+                        <span class="fw-bold text-dark">#@Model.CanteenId</span>
+                    </div>
+                    <div class="mp-meta-row">
+                        <span class="text-muted">Email</span>
+                        <span class="fw-semibold text-dark text-truncate" style="max-width: 190px;">@Model.Email</span>
+                    </div>
+                    <div class="mp-meta-row">
+                        <span class="text-muted">Menu Items</span>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3">@Model.TotalMenuItems Items</span>
+                    </div>
+                    <div class="mp-meta-row">
+                        <span class="text-muted">Registered On</span>
+                        <span class="fw-semibold text-dark">@joinedText</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Edit Details + Change Password -->
+        <div class="col-lg-8">
+
+            <!-- 1. Edit Canteen & Owner Information -->
+            <div class="mp-card mb-4">
+                <div class="mb-3">
+                    <div class="mp-section-title">Canteen & Owner Details</div>
+                    <small class="text-muted">Update information visible to students on the CanteenX menu page.</small>
+                </div>
+
+                <form id="updateProfileForm" enctype="multipart/form-data">
+                    <input type="file"
+                           id="canteenImageInput"
+                           name="ImageFile"
+                           accept=".jpg,.jpeg,.png,.webp"
+                           class="d-none" />
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">Owner Full Name *</label>
+                            <input type="text"
+                                   id="inputFullName"
+                                   name="FullName"
+                                   value="@Model.FullName"
+                                   class="form-control"
+                                   placeholder="Enter your full name"
+                                   required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">Phone Number</label>
+                            <input type="tel"
+                                   id="inputPhoneNumber"
+                                   name="PhoneNumber"
+                                   value="@Model.PhoneNumber"
+                                   class="form-control"
+                                   placeholder="e.g. 9876543210" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">Canteen Name *</label>
+                            <input type="text"
+                                   id="inputCanteenName"
+                                   name="CanteenName"
+                                   value="@Model.CanteenName"
+                                   class="form-control"
+                                   placeholder="Enter canteen name"
+                                   required />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-muted">Account Email (Read-Only)</label>
+                            <input type="email"
+                                   value="@Model.Email"
+                                   class="form-control bg-light"
+                                   readonly />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-muted">Campus Location</label>
+                            <input type="text"
+                                   id="inputLocation"
+                                   name="Location"
+                                   value="@Model.Location"
+                                   class="form-control"
+                                   placeholder="e.g. Near Academic Block B, Ground Floor" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-muted">Canteen Description / Tagline</label>
+                            <textarea id="inputDescription"
+                                      name="Description"
+                                      rows="3"
+                                      class="form-control"
+                                      placeholder="Fresh snacks, shakes, and quick meals for students...">@Model.Description</textarea>
+                        </div>
+
+                        <div class="col-12 d-flex justify-content-end pt-2">
+                            <button type="submit" id="saveProfileBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                                <i class="bi bi-check2-circle me-1"></i> Save Profile Changes
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 2. Security / Change Password -->
+            <div class="mp-card">
+                <div class="mb-3">
+                    <div class="mp-section-title">Security & Password</div>
+                    <small class="text-muted">Keep your canteen owner account secure with a strong password.</small>
+                </div>
+
+                <form id="changePasswordForm">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-muted">Current Password *</label>
+                            <input type="password"
+                                   id="currentPasswordInput"
+                                   class="form-control"
+                                   placeholder="••••••••"
+                                   required />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-muted">New Password *</label>
+                            <input type="password"
+                                   id="newPasswordInput"
+                                   class="form-control"
+                                   minlength="6"
+                                   placeholder="Min 6 characters"
+                                   required />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-muted">Confirm Password *</label>
+                            <input type="password"
+                                   id="confirmPasswordInput"
+                                   class="form-control"
+                                   minlength="6"
+                                   placeholder="Re-enter new password"
+                                   required />
+                        </div>
+
+                        <div class="col-12 d-flex justify-content-end pt-2">
+                            <button type="submit" id="changePwdBtn" class="btn btn-outline-dark rounded-pill px-4 fw-semibold">
+                                <i class="bi bi-shield-lock me-1"></i> Update Password
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const updateUrl = "@Url.Action("UpdateMyProfile", "CanteenOwner")";
+            const toggleUrl = "@Url.Action("ToggleCanteenStatus", "CanteenOwner")";
+            const passwordUrl = "@Url.Action("ChangePassword", "CanteenOwner")";
+
+            const imageInput = document.getElementById("canteenImageInput");
+            const avatarPreview = document.getElementById("profileAvatarPreview");
+            const liveToggle = document.getElementById("liveCanteenToggle");
+            const statusHelper = document.getElementById("statusHelperText");
+
+            function notify(title, text, icon) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire({ title, text, icon, timer: 2200, showConfirmButton: false });
+                } else {
+                    alert(`${title}: ${text}`);
+                }
+            }
+
+            // 1. Live Image Preview on File Select
+            if (imageInput && avatarPreview) {
+                imageInput.addEventListener("change", function () {
+                    const file = this.files && this.files[0];
+                    if (file) {
+                        avatarPreview.src = URL.createObjectURL(file);
+                    }
+                });
+            }
+
+            // 2. Live Canteen Open/Offline Toggle
+            if (liveToggle) {
+                liveToggle.addEventListener("change", async function () {
+                    const nextState = this.checked;
+                    this.disabled = true;
+
+                    try {
+                        const formData = new FormData();
+                        formData.append("isActive", nextState.toString());
+
+                        const res = await fetch(toggleUrl, {
+                            method: "POST",
+                            body: formData
+                        });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            statusHelper.textContent = nextState ? "Open & Live for Students" : "Currently Offline";
+                            statusHelper.className = `${nextState ? "text-success" : "text-secondary"} fw-semibold`;
+                            notify("Status Updated", data.message, "success");
+                        } else {
+                            this.checked = !nextState;
+                            notify("Failed", data.message, "error");
+                        }
+                    } catch {
+                        this.checked = !nextState;
+                        notify("Error", "Could not update canteen status.", "error");
+                    } finally {
+                        this.disabled = false;
+                    }
+                });
+            }
+
+            // 3. Save Canteen & Owner Profile Changes
+            const profileForm = document.getElementById("updateProfileForm");
+            if (profileForm) {
+                profileForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+
+                    const saveBtn = document.getElementById("saveProfileBtn");
+                    saveBtn.disabled = true;
+                    saveBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
+
+                    try {
+                        const formData = new FormData(profileForm);
+                        formData.set("IsActive", (liveToggle?.checked ?? true).toString());
+
+                        const res = await fetch(updateUrl, {
+                            method: "POST",
+                            body: formData
+                        });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            const newCanteenName = document.getElementById("inputCanteenName").value.trim();
+                            const newFullName = document.getElementById("inputFullName").value.trim();
+                            if (newCanteenName) document.getElementById("cardCanteenTitle").textContent = newCanteenName;
+                            if (newFullName) document.getElementById("cardOwnerSubtitle").textContent = `Owned by ${newFullName}`;
+
+                            notify("Profile Saved", data.message, "success");
+                        } else {
+                            if (typeof Swal !== "undefined") {
+                                Swal.fire("Update Failed", data.message, "error");
+                            } else {
+                                alert(data.message);
+                            }
+                        }
+                    } finally {
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Save Profile Changes`;
+                    }
+                });
+            }
+
+            // 4. Change Password Form
+            const pwdForm = document.getElementById("changePasswordForm");
+            if (pwdForm) {
+                pwdForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+
+                    const currentPassword = document.getElementById("currentPasswordInput").value;
+                    const newPassword = document.getElementById("newPasswordInput").value;
+                    const confirmPassword = document.getElementById("confirmPasswordInput").value;
+
+                    if (newPassword !== confirmPassword) {
+                        notify("Mismatch", "New password and confirm password do not match.", "warning");
+                        return;
+                    }
+
+                    const pwdBtn = document.getElementById("changePwdBtn");
+                    pwdBtn.disabled = true;
+                    pwdBtn.textContent = "Updating...";
+
+                    try {
+                        const res = await fetch(passwordUrl, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+                        });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            pwdForm.reset();
+                            notify("Password Changed", data.message, "success");
+                        } else {
+                            if (typeof Swal !== "undefined") {
+                                Swal.fire("Password Error", data.message, "error");
+                            } else {
+                                alert(data.message);
+                            }
+                        }
+                    } finally {
+                        pwdBtn.disabled = false;
+                        pwdBtn.innerHTML = `<i class="bi bi-shield-lock me-1"></i> Update Password`;
+                    }
+                });
+            }
+        })();
+    </script>
+}

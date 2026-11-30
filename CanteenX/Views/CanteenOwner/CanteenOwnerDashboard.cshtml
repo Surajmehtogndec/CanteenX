@@ -10,15 +10,7 @@
         padding: 8px 4px 40px;
     }
 
-    .dash-header-card {
-        background: linear-gradient(125deg, #111827, #1e293b);
-        color: #ffffff;
-        border-radius: 20px;
-        padding: 24px 28px;
-        margin-bottom: 24px;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-    }
-
+  
     .kpi-card {
         background: #ffffff;
         border: 1px solid #e9eef5;
@@ -157,35 +149,7 @@
 
 <div class="container-fluid owner-dash-wrap">
 
-    <!-- Top Welcome & Quick Actions Banner -->
-    <div class="dash-header-card d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge rounded-pill @(Model.IsActive ? "bg-success" : "bg-secondary")">
-                    @(Model.IsActive ? "Open & Accepting Orders" : "Offline")
-                </span>
-                <small class="text-white-50">@DateTime.Now.ToString("dddd, dd MMM yyyy")</small>
-            </div>
-            <h3 class="fw-bold mb-1">@Model.CanteenName — Overview</h3>
-            <p class="text-white-50 mb-0 small">
-                Monitor live kitchen queue, today's sales, and counter pickups in real time.
-            </p>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-            <a asp-controller="CanteenOwner"
-               asp-action="ScanPickUp"
-               class="btn btn-primary rounded-pill px-4 fw-semibold">
-                <i class="bi bi-qr-code-scan me-2"></i>Scan Pickup QR
-            </a>
-
-            <a asp-controller="CanteenOwner"
-               asp-action="AllMenuItems"
-               class="btn btn-outline-light rounded-pill px-4 fw-semibold">
-                <i class="bi bi-journal-text me-2"></i>Manage Menu
-            </a>
-        </div>
-    </div>
+ 
 
     <!-- Row 1: 4 KPI Stat Cards -->
     <div class="row g-3 mb-4">

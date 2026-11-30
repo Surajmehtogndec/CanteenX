@@ -205,17 +205,17 @@
         (function () {
 
             // 1. Auto-hide TempData alerts after 3 seconds
-            const alerts = document.querySelectorAll('.cx-orders-page .alert-dismissible');
-            alerts.forEach(alertEl => {
-                setTimeout(() => {
-                    if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
-                        bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                    } else {
-                        alertEl.classList.remove('show');
-                        setTimeout(() => alertEl.remove(), 150);
-                    }
-                }, 3000);
-            });
+            // const alerts = document.querySelectorAll('.cx-orders-page .alert-dismissible');
+            // alerts.forEach(alertEl => {
+            //     setTimeout(() => {
+            //         if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
+            //             bootstrap.Alert.getOrCreateInstance(alertEl).close();
+            //         } else {
+            //             alertEl.classList.remove('show');
+            //             setTimeout(() => alertEl.remove(), 150);
+            //         }
+            //     }, 3000);
+            // });
 
             const searchInput = document.getElementById('orderSearchInput');
             const orderCols = document.querySelectorAll('.cx-order-col');
