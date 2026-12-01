@@ -25,5 +25,17 @@ namespace CanteenX.Service.CanteenOwner
         Task<(bool Success, string Message)> UpdateMyProfileAsync(string token, UpdateMyProfileInputModel input, CancellationToken cancellationToken = default);
         Task<(bool Success, string Message)> ToggleCanteenStatusAsync(string token, bool isActive, CancellationToken cancellationToken = default);
         Task<(bool Success, string Message)> ChangePasswordAsync(string token, ChangePasswordInputModel input, CancellationToken cancellationToken = default);
+
+        Task<CanteenNotificationsViewModel> GetNotificationsAsync(string token, string? filter = null, CancellationToken ct = default);
+        Task<int> GetUnreadNotificationCountAsync(string token, CancellationToken ct = default);
+        Task<(bool Success, string Message)> SendMessageToAdminAsync(string token, string title, string message, CancellationToken ct = default);
+
+        Task<(bool Success, string Message)> ReplyNotificationAsync(string token, int notificationId, string message, CancellationToken ct = default);
+        Task MarkNotificationReadAsync(string token, int notificationId, CancellationToken ct = default);
+
+        Task MarkAllNotificationsReadAsync(string token, CancellationToken ct = default);
+        Task ClearNotificationAsync(string token, int notificationId, CancellationToken ct = default);
+
+        Task ClearAllNotificationsAsync(string token, CancellationToken ct = default);
     }
 }

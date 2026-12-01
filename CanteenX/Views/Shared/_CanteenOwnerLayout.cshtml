@@ -226,7 +226,7 @@
 
                     <i class="bi bi-bell"></i>
 
-                    <span class="notification-dot"></span>
+                    <span class="notification-dot" id="ownerNavBellDot"></span>
 
                 </button>
 
@@ -283,7 +283,7 @@
                         <!-- Notifications -->
                         <li>
                             <a class="dropdown-item"
-                               asp-controller="Admin"
+                               asp-controller="CanteenOwner"
                                asp-action="Notifications">
 
                                 <i class="bi bi-bell"></i>
@@ -343,6 +343,18 @@
     
     <!-- SweetAlert2 CDN (Agar pehle se nahi hai) -->
     <script src="~/lib\sweetalert2@11.js"> </script>
+    <script>
+            (async function syncOwnerBellDot() {
+                const dot = document.getElementById("ownerNavBellDot");
+                if (!dot) return;
+                try {
+                    const res = await fetch("@Url.Action("UnreadNotificationCount", "CanteenOwner")");
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    dot.style.display = (data.unreadCount > 0) ? "" : "none";
+                } catch { }
+            })();
+    </script>
     <script>
     document.addEventListener("DOMContentLoaded", async function () {
         try {

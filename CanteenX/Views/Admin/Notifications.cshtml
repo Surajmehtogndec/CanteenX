@@ -1,0 +1,641 @@
+﻿@model CanteenX.Models.Admin.AdminCanteenNotificationsViewModel
+
+@{
+    ViewData["Title"] = "Canteen Notifications & Support";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .adm-nt-wrap {
+        padding: 8px 4px 48px;
+    }
+
+    .adm-nt-banner {
+        background: linear-gradient(125deg, #111827, #1e293b);
+        color: #ffffff;
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 22px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .adm-nt-kpi {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 18px 20px;
+        height: 100%;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.035);
+    }
+
+    .adm-nt-kpi-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-size: 1.15rem;
+    }
+
+    .adm-nt-panel {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .adm-nt-loading {
+        opacity: 0.5;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+    }
+
+    .adm-thread-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+        background: #ffffff;
+        transition: all 0.15s ease;
+    }
+
+    .adm-thread-card.unread {
+        border-left: 4px solid #0d6efd;
+        background: #f8fbff;
+    }
+
+    .adm-reply-box {
+        background: #f8fafc;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 12px;
+        border: 1px solid #edf2f7;
+    }
+
+    .adm-msg-bubble {
+        padding: 8px 12px;
+        border-radius: 10px;
+        margin-bottom: 8px;
+        font-size: 0.88rem;
+    }
+
+    .adm-msg-bubble:last-child {
+        margin-bottom: 0;
+    }
+
+    .adm-msg-canteen {
+        background: #fef3c7;
+        color: #78350f;
+        border-left: 3px solid #d97706;
+    }
+
+    .adm-msg-admin {
+        background: #eff6ff;
+        color: #1e3a8a;
+        border-left: 3px solid #2563eb;
+    }
+</style>
+
+<div class="container-fluid adm-nt-wrap">
+
+    <!-- Top Header Banner -->
+    <div class="adm-nt-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge rounded-pill bg-primary" id="admUnreadBadge">@Model.UnreadCount Unread</span>
+                <small class="text-white-50">Admin ↔ Canteen Communication Hub</small>
+            </div>
+            <h3 class="fw-bold mb-1">Canteen Notifications & Support</h3>
+            <p class="text-white-50 mb-0 small">
+                Send targeted announcements to specific canteens and respond to canteen owner queries.
+            </p>
+        </div>
+
+        <button type="button"
+                id="openSendNotifModalBtn"
+                class="btn btn-primary rounded-pill px-4 fw-semibold"
+                data-bs-toggle="modal"
+                data-bs-target="#sendCanteenNotifModal">
+            <i class="bi bi-megaphone-fill me-2"></i>Send Notification
+        </button>
+    </div>
+
+    <!-- 3 Summary KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="adm-nt-kpi">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Unread Messages</span>
+                    <div class="adm-nt-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-envelope-exclamation-fill"></i>
+                    </div>
+                </div>
+                <div class="fs-3 fw-bold text-primary mt-2" id="kpiAdmUnread">@Model.UnreadCount</div>
+                <small class="text-muted">Awaiting admin review or reply</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="adm-nt-kpi">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Active Conversations</span>
+                    <div class="adm-nt-kpi-icon bg-dark-subtle text-dark">
+                        <i class="bi bi-chat-dots-fill"></i>
+                    </div>
+                </div>
+                <div class="fs-3 fw-bold text-dark mt-2" id="kpiAdmThreads">@Model.TotalThreadsCount</div>
+                <small class="text-muted">Matching current filter</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="adm-nt-kpi">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Registered Canteens</span>
+                    <div class="adm-nt-kpi-icon bg-success-subtle text-success">
+                        <i class="bi bi-shop"></i>
+                    </div>
+                </div>
+                <div class="fs-3 fw-bold text-success mt-2">@Model.Canteens.Count</div>
+                <small class="text-muted">Available for direct messaging</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canteen Dropdown & Status Filter Bar -->
+    <div class="adm-nt-panel mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <label for="admCanteenFilterSelect" class="text-muted small fw-semibold mb-0">Filter by Canteen:</label>
+            <select id="admCanteenFilterSelect"
+                    class="form-select form-select-sm rounded-pill px-3 fw-semibold"
+                    style="width: auto; min-width: 220px;">
+                <option value="">All Canteens</option>
+                @foreach (var c in Model.Canteens)
+                {
+                    <option value="@c.CanteenId" selected="@(Model.SelectedCanteenId == c.CanteenId)">
+                        @c.CanteenName (#@c.CanteenId)
+                    </option>
+                }
+            </select>
+        </div>
+
+        <div class="btn-group" role="group" id="admFilterGroup">
+            <button type="button"
+                    class="btn btn-sm @(Model.SelectedFilter == "All" ? "btn-primary" : "btn-outline-secondary") js-adm-filter"
+                    data-filter="All">
+                All
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(Model.SelectedFilter == "Unread" ? "btn-primary" : "btn-outline-secondary") js-adm-filter"
+                    data-filter="Unread">
+                Unread
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(Model.SelectedFilter == "FromCanteens" ? "btn-primary" : "btn-outline-secondary") js-adm-filter"
+                    data-filter="FromCanteens">
+                From Canteens
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(Model.SelectedFilter == "SentByAdmin" ? "btn-primary" : "btn-outline-secondary") js-adm-filter"
+                    data-filter="SentByAdmin">
+                Sent by Admin
+            </button>
+        </div>
+    </div>
+
+    <!-- Threads List Container -->
+    <div id="admThreadsContainer">
+        @if (!Model.Threads.Any())
+        {
+            <div class="adm-nt-panel text-center py-5 text-muted">
+                <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
+                <div class="fw-semibold">No notifications or canteen messages found</div>
+                <small>Click "Send Notification" above to message any canteen directly.</small>
+            </div>
+        }
+        else
+        {
+            @foreach (var t in Model.Threads)
+            {
+                var istDate = t.CreatedAt.AddMinutes(330).ToString("dd MMM yyyy, hh:mm tt");
+
+                <div class="adm-thread-card @(t.IsRead ? "" : "unread")" data-id="@t.NotificationId">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <div>
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                @if (!t.IsRead)
+                                {
+                                    <span class="badge bg-primary rounded-pill">New</span>
+                                }
+                                <span class="badge bg-dark">
+                                    <i class="bi bi-shop me-1"></i>@t.CanteenName
+                                </span>
+                                <span class="badge @(t.SenderRole == "CanteenOwner" ? "bg-warning-subtle text-warning-emphasis" : "bg-info-subtle text-info-emphasis")">
+                                    @(t.SenderRole == "CanteenOwner" ? "Issue from Canteen Owner" : "Sent by Admin")
+                                </span>
+                                <small class="text-muted">@istDate</small>
+                            </div>
+                            <h6 class="fw-bold text-dark mb-1">@t.Title</h6>
+                            <p class="text-secondary mb-0 small">@t.Message</p>
+                        </div>
+
+                        <div class="d-flex gap-1">
+                            @if (!t.IsRead)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary rounded-pill px-3 js-adm-read"
+                                        data-id="@t.NotificationId">
+                                    <i class="bi bi-check2 me-1"></i>Mark Read
+                                </button>
+                            }
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger rounded-pill px-3 js-adm-clear"
+                                    data-id="@t.NotificationId">
+                                <i class="bi bi-x-lg me-1"></i>Clear
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Conversation Replies -->
+                    @if (t.Replies.Any())
+                    {
+                        <div class="adm-reply-box">
+                            @foreach (var rep in t.Replies)
+                            {
+                                var repIst = rep.CreatedAt.AddMinutes(330).ToString("dd MMM, hh:mm tt");
+                                <div class="adm-msg-bubble @(rep.SenderRole == "CanteenOwner" ? "adm-msg-canteen" : "adm-msg-admin")">
+                                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                                        <span>@(rep.SenderRole == "CanteenOwner" ? t.CanteenName : "Admin (You)")</span>
+                                        <span class="fw-normal opacity-75">@repIst</span>
+                                    </div>
+                                    <div>@rep.Message</div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Admin Inline Reply Box -->
+                    <form class="d-flex gap-2 mt-3 js-adm-reply-form" data-id="@t.NotificationId">
+                        <input type="text"
+                               class="form-control form-control-sm rounded-pill px-3"
+                               placeholder="Write a reply to @t.CanteenName..."
+                               required />
+                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold text-nowrap">
+                            <i class="bi bi-reply-fill me-1"></i>Send Reply
+                        </button>
+                    </form>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Send Notification to Selected Canteen Modal -->
+<div class="modal fade" id="sendCanteenNotifModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form id="adminSendNotifForm">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold">Send Notification to Canteen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="modalTargetCanteenId" class="form-label small fw-semibold">Select Canteen *</label>
+                        <select id="modalTargetCanteenId" class="form-select" required>
+                            <option value="">-- Choose a Canteen --</option>
+                            @foreach (var c in Model.Canteens)
+                            {
+                                <option value="@c.CanteenId">@c.CanteenName (#@c.CanteenId)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="modalNotifTitle" class="form-label small fw-semibold">Notification Title *</label>
+                        <input type="text"
+                               id="modalNotifTitle"
+                               class="form-control"
+                               maxlength="150"
+                               placeholder="e.g. Weekend Timing Update / Payout Notice"
+                               required />
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="modalNotifMessage" class="form-label small fw-semibold">Message *</label>
+                        <textarea id="modalNotifMessage"
+                                  rows="4"
+                                  class="form-control"
+                                  maxlength="2000"
+                                  placeholder="Write message for the selected canteen owner..."
+                                  required></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" id="adminSendNotifBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-send-fill me-1"></i>Send Now
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const listUrl = "@Url.Action("Notifications", "Admin")";
+            const sendUrl = "@Url.Action("SendNotification", "Admin")";
+            const replyUrl = "@Url.Action("ReplyNotification", "Admin")";
+            const readUrl = "@Url.Action("MarkNotificationRead", "Admin")";
+            const clearUrl = "@Url.Action("ClearNotification", "Admin")";
+
+            const container = document.getElementById("admThreadsContainer");
+            const canteenSelect = document.getElementById("admCanteenFilterSelect");
+            const modalCanteenSelect = document.getElementById("modalTargetCanteenId");
+
+            let activeFilter = "@Html.Raw(Model.SelectedFilter)";
+
+            function esc(str) {
+                return String(str ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function fmtIst(iso) {
+                if (!iso) return "";
+                const utc = /Z$|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`;
+                const d = new Date(utc);
+                if (isNaN(d.getTime())) return iso;
+
+                return d.toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true
+                });
+            }
+
+            function syncSidebarBadge(unread) {
+                const navBadge = document.getElementById("adminNavUnreadBadge");
+                if (!navBadge) return;
+                if (unread > 0) {
+                    navBadge.textContent = unread;
+                    navBadge.style.display = "inline-block";
+                } else {
+                    navBadge.style.display = "none";
+                }
+            }
+
+            async function reloadAdminThreads(pushHistory = true) {
+                const selectedCanteen = canteenSelect?.value || "";
+                const params = new URLSearchParams();
+                if (selectedCanteen) params.set("canteenId", selectedCanteen);
+                params.set("filter", activeFilter);
+
+                container.classList.add("adm-nt-loading");
+
+                try {
+                    const res = await fetch(`${listUrl}?${params.toString()}`, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" }
+                    });
+                    if (!res.ok) return;
+
+                    const data = await res.json();
+                    const unread = data.unreadCount ?? data.UnreadCount ?? 0;
+                    const total = data.totalThreadsCount ?? data.TotalThreadsCount ?? 0;
+                    const threads = data.threads ?? data.Threads ?? [];
+
+                    document.getElementById("admUnreadBadge").textContent = `${unread} Unread`;
+                    document.getElementById("kpiAdmUnread").textContent = unread;
+                    document.getElementById("kpiAdmThreads").textContent = total;
+                    syncSidebarBadge(unread);
+
+                    if (!threads.length) {
+                        container.innerHTML = `
+                            <div class="adm-nt-panel text-center py-5 text-muted">
+                                <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
+                                <div class="fw-semibold">No notifications or canteen messages found</div>
+                                <small>Click "Send Notification" above to message any canteen directly.</small>
+                            </div>`;
+                    } else {
+                        container.innerHTML = threads.map(t => {
+                            const id = t.notificationId ?? t.NotificationId;
+                            const canteenName = esc(t.canteenName ?? t.CanteenName);
+                            const sender = t.senderRole ?? t.SenderRole;
+                            const title = esc(t.title ?? t.Title);
+                            const msg = esc(t.message ?? t.Message);
+                            const isRead = Boolean(t.isRead ?? t.IsRead);
+                            const dt = fmtIst(t.createdAt ?? t.CreatedAt);
+                            const replies = t.replies ?? t.Replies ?? [];
+
+                            const repliesHtml = replies.length ? `
+                                <div class="adm-reply-box">
+                                    ${replies.map(r => {
+                                        const rSender = r.senderRole ?? r.SenderRole;
+                                        return `
+                                            <div class="adm-msg-bubble ${rSender === "CanteenOwner" ? "adm-msg-canteen" : "adm-msg-admin"}">
+                                                <div class="d-flex justify-content-between small fw-bold mb-1">
+                                                    <span>${rSender === "CanteenOwner" ? canteenName : "Admin (You)"}</span>
+                                                    <span class="fw-normal opacity-75">${fmtIst(r.createdAt ?? r.CreatedAt)}</span>
+                                                </div>
+                                                <div>${esc(r.message ?? r.Message)}</div>
+                                            </div>`;
+                                    }).join("")}
+                                </div>` : "";
+
+                            return `
+                                <div class="adm-thread-card ${isRead ? "" : "unread"}" data-id="${id}">
+                                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                        <div>
+                                            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                                ${!isRead ? `<span class="badge bg-primary rounded-pill">New</span>` : ""}
+                                                <span class="badge bg-dark"><i class="bi bi-shop me-1"></i>${canteenName}</span>
+                                                <span class="badge ${sender === "CanteenOwner" ? "bg-warning-subtle text-warning-emphasis" : "bg-info-subtle text-info-emphasis"}">
+                                                    ${sender === "CanteenOwner" ? "Issue from Canteen Owner" : "Sent by Admin"}
+                                                </span>
+                                                <small class="text-muted">${dt}</small>
+                                            </div>
+                                            <h6 class="fw-bold text-dark mb-1">${title}</h6>
+                                            <p class="text-secondary mb-0 small">${msg}</p>
+                                        </div>
+
+                                        <div class="d-flex gap-1">
+                                            ${!isRead ? `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 js-adm-read" data-id="${id}"><i class="bi bi-check2 me-1"></i>Mark Read</button>` : ""}
+                                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 js-adm-clear" data-id="${id}"><i class="bi bi-x-lg me-1"></i>Clear</button>
+                                        </div>
+                                    </div>
+                                    ${repliesHtml}
+                                    <form class="d-flex gap-2 mt-3 js-adm-reply-form" data-id="${id}">
+                                        <input type="text" class="form-control form-control-sm rounded-pill px-3" placeholder="Write a reply to ${canteenName}..." required />
+                                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold text-nowrap">
+                                            <i class="bi bi-reply-fill me-1"></i>Send Reply
+                                        </button>
+                                    </form>
+                                </div>`;
+                        }).join("");
+                    }
+
+                    if (pushHistory) {
+                        window.history.pushState(
+                            { canteenId: selectedCanteen, filter: activeFilter },
+                            "",
+                            `${listUrl}?${params.toString()}`
+                        );
+                    }
+                } catch (err) {
+                    console.error("Failed to reload admin notifications:", err);
+                } finally {
+                    container.classList.remove("adm-nt-loading");
+                }
+            }
+
+            // Pre-select canteen in modal if page is currently filtered by a canteen
+            document.getElementById("openSendNotifModalBtn")?.addEventListener("click", function () {
+                if (canteenSelect && modalCanteenSelect && canteenSelect.value) {
+                    modalCanteenSelect.value = canteenSelect.value;
+                }
+            });
+
+            // Canteen Filter Change
+            canteenSelect?.addEventListener("change", () => reloadAdminThreads(true));
+
+            // Status Filter Buttons
+            document.querySelectorAll(".js-adm-filter").forEach(btn => {
+                btn.addEventListener("click", function () {
+                    document.querySelectorAll(".js-adm-filter").forEach(b => {
+                        b.classList.remove("btn-primary");
+                        b.classList.add("btn-outline-secondary");
+                    });
+                    this.classList.remove("btn-outline-secondary");
+                    this.classList.add("btn-primary");
+                    activeFilter = this.dataset.filter;
+                    reloadAdminThreads(true);
+                });
+            });
+
+            // Send Notification to Particular Canteen
+            document.getElementById("adminSendNotifForm")?.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById("adminSendNotifBtn");
+                btn.disabled = true;
+                btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sending...`;
+
+                try {
+                    const fd = new FormData();
+                    fd.append("canteenId", modalCanteenSelect.value);
+                    fd.append("title", document.getElementById("modalNotifTitle").value);
+                    fd.append("message", document.getElementById("modalNotifMessage").value);
+
+                    const res = await fetch(sendUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById("sendCanteenNotifModal")).hide();
+                        this.reset();
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({ title: "Sent!", text: data.message, icon: "success", timer: 1800, showConfirmButton: false });
+                        }
+                        reloadAdminThreads(false);
+                    } else {
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire("Error", data.message, "error");
+                        } else {
+                            alert(data.message);
+                        }
+                    }
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="bi bi-send-fill me-1"></i>Send Now`;
+                }
+            });
+
+            // Mark Read & Clear Clicks
+            container.addEventListener("click", async function (e) {
+                const readBtn = e.target.closest(".js-adm-read");
+                if (readBtn) {
+                    const fd = new FormData();
+                    fd.append("id", readBtn.dataset.id);
+                    await fetch(readUrl, { method: "POST", body: fd });
+                    reloadAdminThreads(false);
+                    return;
+                }
+
+                const clearBtn = e.target.closest(".js-adm-clear");
+                if (clearBtn) {
+                    let confirmed = true;
+                    if (typeof Swal !== "undefined") {
+                        const res = await Swal.fire({
+                            title: "Clear Conversation?",
+                            text: "This will hide the thread from your admin inbox.",
+                            icon: "warning",
+                            showCancelButton: true,
+                            confirmButtonColor: "#dc3545",
+                            confirmButtonText: "Yes, Clear"
+                        });
+                        confirmed = res.isConfirmed;
+                    }
+                    if (!confirmed) return;
+
+                    const fd = new FormData();
+                    fd.append("id", clearBtn.dataset.id);
+                    await fetch(clearUrl, { method: "POST", body: fd });
+                    reloadAdminThreads(false);
+                }
+            });
+
+            // Admin Inline Reply
+            container.addEventListener("submit", async function (e) {
+                const form = e.target.closest(".js-adm-reply-form");
+                if (!form) return;
+                e.preventDefault();
+
+                const input = form.querySelector("input");
+                const submitBtn = form.querySelector("button[type='submit']");
+                submitBtn.disabled = true;
+
+                try {
+                    const fd = new FormData();
+                    fd.append("id", form.dataset.id);
+                    fd.append("message", input.value);
+
+                    const res = await fetch(replyUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        input.value = "";
+                        reloadAdminThreads(false);
+                    }
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+
+            // Browser Back/Forward Support
+            window.addEventListener("popstate", function () {
+                const params = new URLSearchParams(window.location.search);
+                if (canteenSelect) canteenSelect.value = params.get("canteenId") || "";
+                activeFilter = params.get("filter") || "All";
+
+                document.querySelectorAll(".js-adm-filter").forEach(b => {
+                    const isMatch = b.dataset.filter === activeFilter;
+                    b.classList.toggle("btn-primary", isMatch);
+                    b.classList.toggle("btn-outline-secondary", !isMatch);
+                });
+
+                reloadAdminThreads(false);
+            });
+        })();
+    </script>
+}

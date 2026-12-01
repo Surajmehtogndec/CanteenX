@@ -365,5 +365,101 @@ namespace CanteenX.Controllers
             return Json(new { success, message });
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Notifications(string? filter, CancellationToken ct = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                       ?? Request.Cookies["jwt_token"]
+                       ?? string.Empty;
+
+            var model = await _canteenOwnerService.GetNotificationsAsync(token, filter, ct);
+            model.SelectedFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Json(model);
+
+            return View(model);
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> UnreadNotificationCount(CancellationToken ct = default)
+        {
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                       ?? Request.Cookies["jwt_token"]
+                       ?? string.Empty;
+            int count = await _canteenOwnerService.GetUnreadNotificationCountAsync(token, ct);
+            return Json(new { unreadCount = count });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SendMessageToAdmin(string title, string message, CancellationToken ct = default)
+        {
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                       ?? Request.Cookies["jwt_token"]
+                       ?? string.Empty;
+            var (success, msg) = await _canteenOwnerService.SendMessageToAdminAsync(token, title, message, ct);
+            return Json(new { success, message = msg });
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> ReplyNotification(int id, string message, CancellationToken ct = default)
+        {
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                       ?? Request.Cookies["jwt_token"]
+                       ?? string.Empty;
+            var (success, msg) = await _canteenOwnerService.ReplyNotificationAsync(token, id, message, ct);
+            return Json(new { success, message = msg });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> MarkNotificationRead(int id, CancellationToken ct = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                       ?? Request.Cookies["jwt_token"]
+                       ?? string.Empty;
+            await _canteenOwnerService.MarkNotificationReadAsync(token, id, ct);
+            return Json(new { success = true });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> MarkAllNotificationsRead(CancellationToken ct = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                   ?? Request.Cookies["jwt_token"]
+                   ?? string.Empty;
+            await _canteenOwnerService.MarkAllNotificationsReadAsync(token, ct);
+            return Json(new { success = true });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ClearNotification(int id, CancellationToken ct = default)
+        {
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                   ?? Request.Cookies["jwt_token"]
+                   ?? string.Empty;
+            await _canteenOwnerService.ClearNotificationAsync(token, id, ct);
+            return Json(new { success = true });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ClearAllNotifications(CancellationToken ct = default)
+        {
+
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                   ?? Request.Cookies["jwt_token"]
+                   ?? string.Empty; 
+            await _canteenOwnerService.ClearAllNotificationsAsync(token, ct);
+            return Json(new { success = true });
+        }
+
+
+
+
     }
 }

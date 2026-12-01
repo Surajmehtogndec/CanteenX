@@ -20,6 +20,32 @@ namespace CanteenX.Service.Interface
         Task<HttpResponseMessage> DeleteUserAsync(string id, string token, CancellationToken cancellationToken);
         Task<HttpResponseMessage> GetCanteensDirectoryAsync(string queryString, string token, CancellationToken cancellationToken);
         Task<HttpResponseMessage> DeleteCanteenAsync(int canteenId, string token, CancellationToken cancellationToken);
+        Task<AdminCanteenNotificationsViewModel> GetNotificationsAsync(
+            string token,
+            int? canteenId = null,
+            string? filter = "All",
+            CancellationToken ct = default);
+        Task<(bool Success, string Message)> SendNotificationAsync(
+            string token,
+            int canteenId,
+            string title,
+            string message,
+            CancellationToken ct = default);
+        Task<(bool Success, string Message)> ReplyNotificationAsync(
+            string token,
+            int notificationId,
+            string message,
+            CancellationToken ct = default);
+
+        Task<bool> MarkNotificationReadAsync(
+            string token,
+            int notificationId,
+            CancellationToken ct = default);
+
+        Task<bool> ClearNotificationAsync(
+            string token,
+            int notificationId,
+            CancellationToken ct = default);
 
     }
 }

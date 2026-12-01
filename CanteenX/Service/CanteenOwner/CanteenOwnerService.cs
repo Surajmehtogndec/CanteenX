@@ -249,9 +249,9 @@ namespace CanteenX.Service.CanteenOwner
 
 
         public async Task<(bool Success, string Message)> UpdateMenuItemAsync(
-    string token,
-    EditMenuItemInputModel input,
-    CancellationToken cancellationToken = default)
+          string token,
+          EditMenuItemInputModel input,
+           CancellationToken cancellationToken = default)
         {
             try
             {
@@ -466,6 +466,139 @@ namespace CanteenX.Service.CanteenOwner
                 return (false, ex.Message);
             }
         }
+
+
+        public async Task<CanteenNotificationsViewModel> GetNotificationsAsync(
+          string token,
+          string? filter = null,
+          CancellationToken ct = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                if (!string.IsNullOrEmpty(token))
+                {
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+
+                var url = "api/CanteenStaff/notifications" +
+                          (!string.IsNullOrWhiteSpace(filter) && filter != "All" ? $"?filter={Uri.EscapeDataString(filter)}" : "");
+
+                var response = await client.GetAsync(url, ct);
+                if (!response.IsSuccessStatusCode)
+                    return new CanteenNotificationsViewModel();
+
+                var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<CanteenNotificationsViewModel>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+
+                return wrapper?.Data ?? new CanteenNotificationsViewModel();
+            }
+            catch
+            {
+                return new CanteenNotificationsViewModel();
+            }
+        }
+
+
+        public async Task<int> GetUnreadNotificationCountAsync(string token, CancellationToken ct = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                if (!string.IsNullOrEmpty(token))
+                {
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+
+                var response = await client.GetAsync("api/CanteenStaff/notifications/unread-count", ct);
+                if (!response.IsSuccessStatusCode) return 0;
+
+                using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+                return doc.RootElement.TryGetProperty("unreadCount", out var prop) ? prop.GetInt32() : 0;
+            }
+            catch { return 0; }
+        }
+
+        public async Task<(bool Success, string Message)> SendMessageToAdminAsync(string token, string title, string message, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            var res = await client.PostAsJsonAsync("api/CanteenStaff/notifications/send", new { title, message }, ct);
+            var body = await res.Content.ReadFromJsonAsync<ApiResponse<object>>(
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+            return (res.IsSuccessStatusCode, body?.Message ?? (res.IsSuccessStatusCode ? "Sent!" : "Failed."));
+        }
+
+        public async Task<(bool Success, string Message)> ReplyNotificationAsync(string token, int notificationId, string message, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            var res = await client.PostAsJsonAsync($"api/CanteenStaff/notifications/{notificationId}/reply", new { message }, ct);
+            var body = await res.Content.ReadFromJsonAsync<ApiResponse<object>>(
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
+            return (res.IsSuccessStatusCode, body?.Message ?? (res.IsSuccessStatusCode ? "Reply sent!" : "Failed."));
+        }
+
+
+        public async Task MarkNotificationReadAsync(string token, int notificationId, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            await client.SendAsync(new HttpRequestMessage(HttpMethod.Patch, $"api/CanteenStaff/notifications/{notificationId}/read"), ct);
+        }
+
+        public async Task MarkAllNotificationsReadAsync(string token, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            await client.SendAsync(new HttpRequestMessage(HttpMethod.Patch, "api/CanteenStaff/notifications/read-all"), ct);
+        }
+
+        public async Task ClearNotificationAsync(string token, int notificationId, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            await client.DeleteAsync($"api/CanteenStaff/notifications/{notificationId}", ct);
+        }
+
+
+        public async Task ClearAllNotificationsAsync(string token, CancellationToken ct = default)
+        {
+            var client = _httpClientFactory.CreateClient(ApiClientName);
+            if (!string.IsNullOrEmpty(token))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            await client.DeleteAsync("api/CanteenStaff/notifications/clear-all", ct);
+        }
+
+
+
+
+
+
+
 
 
 

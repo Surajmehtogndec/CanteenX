@@ -1,10 +1,12 @@
 ﻿using CanteenX.Models.Admin;
 using CanteenX.Models.Auth;
+using CanteenX.Models.CanteenOwner;
 using CanteenX.Service.Interface;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace CanteenX.Services
 {
@@ -246,6 +248,210 @@ namespace CanteenX.Services
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             return await client.SendAsync(request, cancellationToken);
         }
+
+
+
+
+        // ==========================================
+        // CANTEEN NOTIFICATIONS & SUPPORT
+        // ==========================================
+        private sealed class NotificationApiWrapper<T>
+        {
+            public bool Success { get; set; }
+            public string? Message { get; set; }
+            public T? Data { get; set; }
+        }
+
+        public async Task<AdminCanteenNotificationsViewModel> GetNotificationsAsync(
+            string token,
+            int? canteenId = null,
+            string? filter = "All",
+            CancellationToken cancellationToken = default)
+        {
+            var activeFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+            var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+
+                // 1. Canteens Dropdown Fetch Karein
+                var canteens = new List<AdminCanteenOption>();
+                using (var canteenReq = new HttpRequestMessage(HttpMethod.Get, "api/admin/notifications/canteens"))
+                {
+                    canteenReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    canteenReq.Headers.Accept.ParseAdd("application/json");
+
+                    var canteenRes = await client.SendAsync(canteenReq, cancellationToken);
+                    if (canteenRes.IsSuccessStatusCode)
+                    {
+                        var wrapper = await canteenRes.Content
+                            .ReadFromJsonAsync<NotificationApiWrapper<List<AdminCanteenOption>>>(jsonOptions, cancellationToken);
+                        if (wrapper?.Data != null)
+                            canteens = wrapper.Data;
+                    }
+                }
+
+                // 2. Notification Threads Fetch Karein
+                var threads = new List<NotificationThreadItem>();
+                var threadUrl = "api/admin/notifications" +
+                                (canteenId.HasValue && canteenId.Value > 0 ? $"?canteenId={canteenId.Value}" : "");
+
+                using (var threadReq = new HttpRequestMessage(HttpMethod.Get, threadUrl))
+                {
+                    threadReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    threadReq.Headers.Accept.ParseAdd("application/json");
+
+                    var threadRes = await client.SendAsync(threadReq, cancellationToken);
+                    if (threadRes.IsSuccessStatusCode)
+                    {
+                        var wrapper = await threadRes.Content
+                            .ReadFromJsonAsync<NotificationApiWrapper<List<NotificationThreadItem>>>(jsonOptions, cancellationToken);
+                        if (wrapper?.Data != null)
+                            threads = wrapper.Data;
+                    }
+                    else
+                    {
+                        _logger.LogWarning("API Error {StatusCode} while fetching admin notifications.", threadRes.StatusCode);
+                    }
+                }
+
+                int unreadCount = threads.Count(t => !t.IsRead);
+
+                // 3. Filter Apply Karein
+                if (activeFilter.Equals("Unread", StringComparison.OrdinalIgnoreCase))
+                    threads = threads.Where(t => !t.IsRead).ToList();
+                else if (activeFilter.Equals("FromCanteens", StringComparison.OrdinalIgnoreCase))
+                    threads = threads.Where(t => t.SenderRole == "CanteenOwner").ToList();
+                else if (activeFilter.Equals("SentByAdmin", StringComparison.OrdinalIgnoreCase))
+                    threads = threads.Where(t => t.SenderRole == "Admin").ToList();
+
+                return new AdminCanteenNotificationsViewModel
+                {
+                    SelectedCanteenId = canteenId,
+                    SelectedFilter = activeFilter,
+                    UnreadCount = unreadCount,
+                    TotalThreadsCount = threads.Count,
+                    Canteens = canteens,
+                    Threads = threads
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error in GetNotificationsAsync.");
+                return new AdminCanteenNotificationsViewModel
+                {
+                    SelectedCanteenId = canteenId,
+                    SelectedFilter = activeFilter
+                };
+            }
+        }
+
+        public async Task<(bool Success, string Message)> SendNotificationAsync(
+            string token,
+            int canteenId,
+            string title,
+            string message,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/admin/notifications/send");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(new { canteenId, title, message });
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Notification sent to canteen." : "Failed to send notification.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error sending notification to canteen {CanteenId}.", canteenId);
+                return (false, "An error occurred while sending notification.");
+            }
+        }
+
+        public async Task<(bool Success, string Message)> ReplyNotificationAsync(
+            string token,
+            int notificationId,
+            string message,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Post, $"api/admin/notifications/{notificationId}/reply");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(new { message });
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Reply sent." : "Failed to send reply.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error replying to notification {NotificationId}.", notificationId);
+                return (false, "An error occurred while sending reply.");
+            }
+        }
+
+        public async Task<bool> MarkNotificationReadAsync(
+            string token,
+            int notificationId,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Patch, $"api/admin/notifications/{notificationId}/read");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error marking notification {NotificationId} as read.", notificationId);
+                return false;
+            }
+        }
+
+        public async Task<bool> ClearNotificationAsync(
+            string token,
+            int notificationId,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Delete, $"api/admin/notifications/{notificationId}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error clearing notification {NotificationId}.", notificationId);
+                return false;
+            }
+        }
+
+
+
 
     }
 }
