@@ -9,12 +9,11 @@
         "confirmed" => "cx-badge-confirmed",
         "preparing" => "cx-badge-preparing",
         "ready" => "cx-badge-ready",
-        "completed" or "delivered" => "cx-badge-completed",
+        "completed" or "delivered" or "picked up" => "cx-badge-completed",
         "cancelled" => "cx-badge-cancelled",
         _ => "cx-badge-pending"
     };
 }
-
 
 <div class="cx-orders-page">
     <div class="container cx-container">
@@ -41,7 +40,6 @@
                 <div class="col-12 col-md-4 d-flex align-items-center justify-content-between justify-content-md-start gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <h1 class="cx-title">My Orders</h1>
-                     
                     </div>
                     <a asp-controller="Home" asp-action="Index" class="d-md-none text-decoration-none fw-semibold" style="color:#d92626; font-size:0.84rem;">
                         <i class="fas fa-plus me-1"></i>Order More
@@ -90,8 +88,18 @@
                 {
                     var istTime = order.CreatedAt.AddHours(5).AddMinutes(30);
                     var canteenOrders = order.CanteenOrders ?? new List<CanteenX.Models.Orders.CanteenOrderResponseDto>();
-                    var canteenTitle = canteenOrders.Any()
-                        ? string.Join(" • ", canteenOrders.Select(c => c.CanteenName).Distinct())
+
+                    // Null ya empty CanteenName filter karke valid canteen names nikalein
+                    var validCanteenNames = canteenOrders
+                        .Select(c => !string.IsNullOrWhiteSpace(c.CanteenName)
+                            ? c.CanteenName.Trim()
+                            : (c.CanteenId > 0 ? $"Canteen #{c.CanteenId}" : null))
+                        .Where(name => !string.IsNullOrWhiteSpace(name))
+                        .Distinct()
+                        .ToList();
+
+                    var canteenTitle = validCanteenNames.Any()
+                        ? string.Join(" • ", validCanteenNames)
                         : "Campus Canteen";
 
                     var allItems = canteenOrders
@@ -105,22 +113,24 @@
                     var extraCount = allItems.Count > 2 ? allItems.Count - 2 : 0;
 
                     var fullItemsSearch = string.Join(" ", allItems.Select(i => i.ItemName));
-                    var searchIndex = $"{order.OrderId} {canteenTitle} {fullItemsSearch} {order.OrderStatus}".ToLowerInvariant();
+                    var searchIndex = $"#{order.OrderId} {order.OrderId} {canteenTitle} {fullItemsSearch} {order.OrderStatus}".ToLowerInvariant();
                     var canCancel = string.Equals(order.OrderStatus, "Pending", StringComparison.OrdinalIgnoreCase)
                                  && string.Equals(order.PaymentStatus, "Pending", StringComparison.OrdinalIgnoreCase);
 
                     <div class="col-12 col-md-6 cx-order-col" data-search="@searchIndex">
                         <div class="cx-order-card h-100 d-flex flex-column">
-                            <!-- Top Strip -->
+                            <!-- Top Strip: Canteen Name + Order ID + Date -->
                             <div class="cx-card-top">
                                 <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0;">
                                     <div class="cx-canteen-icon">
-                                        <i class="fas fa-utensils"></i>
+                                        <i class="fas fa-store"></i>
                                     </div>
                                     <div class="cx-title-wrap">
                                         <h5 class="cx-canteen-title" title="@canteenTitle">@canteenTitle</h5>
                                         <div class="cx-order-meta">
-                                           @istTime.ToString("dd MMM yyyy, hh:mm tt")
+                                            <span class="fw-semibold text-dark">#@order.OrderId</span>
+                                            <span class="mx-1">•</span>
+                                            <span>@istTime.ToString("dd MMM yyyy, hh:mm tt")</span>
                                         </div>
                                     </div>
                                 </div>
@@ -132,7 +142,7 @@
                                     </span>
 
                                     <form asp-controller="Order" asp-action="Delete" asp-route-id="@order.OrderId" method="post"
-                                          
+                                          onsubmit="return confirm('Delete Order #@order.OrderId from your history?');"
                                           class="m-0 d-inline-flex">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="cx-btn-delete-icon" title="Delete Order" aria-label="Delete Order">
@@ -142,15 +152,30 @@
                                 </div>
                             </div>
 
-                            <!-- 1-Line Item Summary -->
-                            <div class="cx-summary-body">
-                                <div class="cx-items-line" title="@string.Join(", ", allItems.Select(i => $"{i.Quantity}× {i.ItemName}"))">
-                                    @summaryText
-                                </div>
-                                @if (extraCount > 0)
+                            <!-- Canteen Tag(s) + Item Summary -->
+                            <div class="cx-summary-body flex-column align-items-start gap-1">
+                                @if (validCanteenNames.Any())
                                 {
-                                    <span class="cx-more-pill">+@extraCount more</span>
+                                    <div class="d-flex flex-wrap gap-1 mb-1">
+                                        @foreach (var cName in validCanteenNames)
+                                        {
+                                            <span class="badge rounded-pill"
+                                                  style="background:#fff1f2; color:#be123c; border:1px solid #fecdd3; font-size:0.73rem; font-weight:600;">
+                                                <i class="fas fa-utensils me-1" style="font-size:0.65rem;"></i>@cName
+                                            </span>
+                                        }
+                                    </div>
                                 }
+
+                                <div class="d-flex align-items-center justify-content-between w-100 gap-2">
+                                    <div class="cx-items-line" title="@string.Join(", ", allItems.Select(i => $"{i.Quantity}× {i.ItemName}"))">
+                                        @summaryText
+                                    </div>
+                                    @if (extraCount > 0)
+                                    {
+                                        <span class="cx-more-pill">+@extraCount more</span>
+                                    }
+                                </div>
                             </div>
 
                             <!-- Compact Footer -->
@@ -203,20 +228,6 @@
 @section Scripts {
     <script>
         (function () {
-
-            // 1. Auto-hide TempData alerts after 3 seconds
-            // const alerts = document.querySelectorAll('.cx-orders-page .alert-dismissible');
-            // alerts.forEach(alertEl => {
-            //     setTimeout(() => {
-            //         if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
-            //             bootstrap.Alert.getOrCreateInstance(alertEl).close();
-            //         } else {
-            //             alertEl.classList.remove('show');
-            //             setTimeout(() => alertEl.remove(), 150);
-            //         }
-            //     }, 3000);
-            // });
-
             const searchInput = document.getElementById('orderSearchInput');
             const orderCols = document.querySelectorAll('.cx-order-col');
             const noMatchBox = document.getElementById('noSearchMatch');

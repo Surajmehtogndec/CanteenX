@@ -1,8 +1,1189 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@using System.Text.Json
+@model CanteenX.Models.Admin.AdminDashboardViewModel
+
 @{
-    Layout = "_AdminLayout";
     ViewData["Title"] = "Dashboard";
+    Layout = "_AdminLayout";
+    var trendsJson = JsonSerializer.Serialize(Model.DailyTrends);
+    var canteenPerfJson = JsonSerializer.Serialize(Model.CanteenPerformance);
+
+    string StageBadgeClass(string? stage) => (stage ?? "").ToLowerInvariant() switch
+    {
+        "picked up" or "completed" => "bg-success-subtle text-success",
+        "ready" => "bg-primary-subtle text-primary",
+        "preparing" => "bg-warning-subtle text-warning-emphasis",
+        "cancelled" => "bg-danger-subtle text-danger",
+        _ => "bg-secondary-subtle text-secondary"
+    };
 }
-<h1> This is a Admin Panel</h1>
+
+<style>
+    .adm-dash-wrap {
+        padding: 4px 2px 48px;
+    }
+
+    .adm-hero-banner {
+        background: linear-gradient(125deg, #0f172a, #1e293b);
+        color: #ffffff;
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 22px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .adm-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+        display: inline-block;
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
+    }
+
+    .adm-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 18px 20px;
+        height: 100%;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.035);
+        transition: transform 0.15s ease;
+    }
+
+    .adm-kpi-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .adm-kpi-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-size: 1.15rem;
+    }
+
+    .adm-kpi-val {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 10px;
+        line-height: 1.2;
+    }
+
+    .adm-panel {
+        background: #ffffff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+
+    .adm-table th {
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 11px 12px;
+        white-space: nowrap;
+    }
+
+    .adm-table td {
+        padding: 11px 12px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.87rem;
+    }
+
+    .adm-switch-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid #f1f5f9;
+        border-radius: 14px;
+        margin-bottom: 10px;
+        background: #fafcff;
+    }
+
+    .adm-switch-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .adm-alert-item {
+        display: block;
+        padding: 12px 14px;
+        border-radius: 13px;
+        border: 1px solid #eef2f7;
+        margin-bottom: 10px;
+        text-decoration: none;
+        background: #ffffff;
+        transition: background-color 0.15s ease;
+    }
+
+    .adm-alert-item.unread {
+        border-left: 3.5px solid #0d6efd;
+        background: #f5f9ff;
+    }
+
+    .adm-alert-item:hover {
+        background: #f1f5f9;
+    }
+
+    .adm-syncing {
+        opacity: 0.65;
+        transition: opacity 0.15s ease;
+    }
+</style>
+
+<div class="container-fluid adm-dash-wrap" id="adminDashboardRoot">
+
+    <!-- Top Command Banner -->
+    <div class="adm-hero-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="adm-live-dot"></span>
+                <small class="text-white-50 fw-semibold">LIVE CAMPUS COMMAND CENTER</small>
+                <span class="badge bg-white bg-opacity-10 text-white fw-normal" id="lastSyncClock">Just now</span>
+            </div>
+            <h3 class="fw-bold mb-1">Welcome back, @(User.Identity?.Name ?? "Admin")</h3>
+            <p class="text-white-50 mb-0 small">
+                Monitor live campus revenue, control canteen operations, and track student orders in real time.
+            </p>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <button type="button" id="manualRefreshBtn" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+            <a asp-controller="Admin" asp-action="AddCanteens" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-shop-window me-1"></i>Add Canteen
+            </a>
+            <a asp-controller="Admin" asp-action="Notifications" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-megaphone-fill me-1 text-primary"></i>Notify Canteen
+            </a>
+        </div>
+    </div>
+
+    <!-- 6 Real-Time KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Today's Revenue</span>
+                    <div class="adm-kpi-icon bg-success-subtle text-success">
+                        <i class="bi bi-currency-rupee"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val text-success" id="kpiTodayRev">₹@Model.TodayRevenue.ToString("N0")</div>
+                <small id="kpiTodayGrowth" class="@(Model.TodayGrowthPercent >= 0 ? "text-success" : "text-danger") fw-semibold">
+                    @(Model.TodayGrowthPercent >= 0 ? "+" : "")@Model.TodayGrowthPercent% vs yesterday
+                </small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Monthly Revenue</span>
+                    <div class="adm-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-calendar2-check-fill"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val" id="kpiMonthlyRev">₹@Model.MonthlyRevenue.ToString("N0")</div>
+                <small class="text-muted" id="kpiTodayOrders">@Model.TodayOrdersCount paid orders today</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Live Active Orders</span>
+                    <div class="adm-kpi-icon bg-warning-subtle text-warning-emphasis">
+                        <i class="bi bi-fire"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val" id="kpiLiveOrders">@Model.LiveActiveOrdersCount</div>
+                <small class="text-muted" id="kpiReadyOrders">@Model.ReadyOrdersCount ready for pickup</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Canteen Health</span>
+                    <div class="adm-kpi-icon bg-info-subtle text-info">
+                        <i class="bi bi-shop"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val" id="kpiCanteenHealth">@Model.ActiveCanteensCount / @Model.TotalCanteensCount</div>
+                <small class="text-muted" id="kpiMenuCount">@Model.TotalMenuItemsCount active menu items</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Platform Users</span>
+                    <div class="adm-kpi-icon bg-dark-subtle text-dark">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val" id="kpiTotalUsers">@Model.TotalUsersCount</div>
+                <small class="text-muted" id="kpiUserSplit">@Model.StudentsCount students • @Model.CanteenOwnersCount owners</small>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-4 col-xxl-2">
+            <div class="adm-kpi-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted fw-semibold small">Attention Alerts</span>
+                    <div class="adm-kpi-icon bg-danger-subtle text-danger">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </div>
+                </div>
+                <div class="adm-kpi-val text-danger" id="kpiPendingAlerts">@(Model.PendingPaymentsCount + Model.UnreadNotificationsCount)</div>
+                <small class="text-muted" id="kpiAlertSplit">@Model.PendingPaymentsCount unpaid • @Model.UnreadNotificationsCount unread</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: Revenue Trend Chart + Canteen Revenue Share Chart -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="adm-panel h-100">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Campus Revenue & Order Trend</h5>
+                        <small class="text-muted">Combined paid sales across all canteens</small>
+                    </div>
+
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button"
+                                class="btn @(Model.RangeDays == 7 ? "btn-primary" : "btn-outline-secondary") js-range-btn"
+                                data-days="7">
+                            Last 7 Days
+                        </button>
+                        <button type="button"
+                                class="btn @(Model.RangeDays == 30 ? "btn-primary" : "btn-outline-secondary") js-range-btn"
+                                data-days="30">
+                            Last 30 Days
+                        </button>
+                    </div>
+                </div>
+
+                <div style="height: 290px;">
+                    <canvas id="adminRevenueTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="adm-panel h-100 d-flex flex-column">
+                <div class="mb-3">
+                    <h5 class="fw-bold mb-0">Monthly Revenue Share</h5>
+                    <small class="text-muted">Top performing canteens this month</small>
+                </div>
+
+                <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="min-height: 260px;">
+                    <canvas id="adminCanteenShareChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 3: Live Canteen Switchboard + Unread Canteen Issues -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="adm-panel h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Live Canteen Switchboard</h5>
+                        <small class="text-muted">1-click Open / Offline control & today's live sales</small>
+                    </div>
+                    <a asp-controller="Admin" asp-action="CanteenDirectory" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        Manage All
+                    </a>
+                </div>
+
+                <div id="canteenSwitchboardList">
+                    @if (!Model.CanteenPerformance.Any())
+                    {
+                        <div class="text-center py-4 text-muted small">No canteens registered yet.</div>
+                    }
+                    else
+                    {
+                        @foreach (var c in Model.CanteenPerformance)
+                        {
+                            <div class="adm-switch-row">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-bold text-dark">@c.CanteenName</span>
+                                        <span class="badge rounded-pill @(c.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary") js-canteen-badge-@c.CanteenId">
+                                            @(c.IsActive ? "Open" : "Offline")
+                                        </span>
+                                    </div>
+                                    <small class="text-muted">
+                                        Today: <strong>₹@c.TodayRevenue.ToString("N0")</strong> (@c.TodayOrdersCount orders) • Month: <strong>₹@c.MonthlyRevenue.ToString("N0")</strong> • @c.TotalMenuItems items
+                                    </small>
+                                </div>
+
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input js-canteen-toggle"
+                                           type="checkbox"
+                                           role="switch"
+                                           data-id="@c.CanteenId"
+                                           data-name="@c.CanteenName"
+                                           style="width: 2.6em; height: 1.35em; cursor: pointer;"
+                                           @(c.IsActive ? "checked" : "") />
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="adm-panel h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Canteen Inbox & Alerts</h5>
+                        <small class="text-muted">Latest queries & unread canteen threads</small>
+                    </div>
+                    <a asp-controller="Admin" asp-action="Notifications" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        Open Inbox
+                    </a>
+                </div>
+
+                <div id="dashboardAlertsList">
+                    @if (!Model.RecentAlerts.Any())
+                    {
+                        <div class="text-center py-4 text-muted small">
+                            <i class="bi bi-check-circle fs-3 d-block mb-1 text-success"></i>
+                            All caught up! No pending canteen issues.
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var a in Model.RecentAlerts)
+                        {
+                            var istStr = a.CreatedAt.AddMinutes(330).ToString("dd MMM, hh:mm tt");
+                            <a asp-controller="Admin" asp-action="Notifications" class="adm-alert-item @(a.IsRead ? "" : "unread")">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge bg-dark" style="font-size: 0.68rem;">
+                                        <i class="bi bi-shop me-1"></i>@a.CanteenName
+                                    </span>
+                                    <small class="text-muted" style="font-size: 0.72rem;">@istStr</small>
+                                </div>
+                                <div class="fw-bold text-dark small text-truncate">@a.Title</div>
+                                <div class="text-muted small text-truncate">@a.Message</div>
+                            </a>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phase 2: Zero-DB Direct Controls Strip -->
+    <div class="adm-panel mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h5 class="fw-bold mb-0">
+                    <i class="bi bi-sliders text-primary me-2"></i>Zero-DB Direct Controls
+                </h5>
+                <small class="text-muted">
+                    Resolve stuck orders, payment mismatches, user lockouts, and stale orders without touching the database.
+                </small>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold"
+                        data-bs-toggle="modal"
+                        data-bs-target="#forceOrderOverrideModal">
+                    <i class="bi bi-wrench-adjustable me-1"></i>Order / Payment Override
+                </button>
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold"
+                        data-bs-toggle="modal"
+                        data-bs-target="#forcePasswordResetModal">
+                    <i class="bi bi-key-fill me-1"></i>Force Reset Password
+                </button>
+
+                <button type="button"
+                        id="cleanupAbandonedBtn"
+                        class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-trash3 me-1"></i>Cleanup Unpaid Pending (&gt;2h)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 4: Recent Campus Orders -->
+    <div class="adm-panel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Recent Campus Orders</h5>
+                <small class="text-muted">Live feed of latest student orders across all canteens</small>
+            </div>
+            <a asp-controller="Admin" asp-action="OrderHistorys" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                Full Order History
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table adm-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Canteen</th>
+                        <th>Student</th>
+                        <th>Items</th>
+                        <th>Amount</th>
+                        <th>Payment</th>
+                        <th>Stage</th>
+                        <th class="text-end">Time (IST)</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="recentOrdersBody">
+                    @if (!Model.RecentOrders.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">No orders placed yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var o in Model.RecentOrders)
+                        {
+                            var orderIst = o.CreatedAt.AddMinutes(330).ToString("dd MMM, hh:mm tt");
+                            <tr>
+                                <td class="fw-bold text-dark">#@o.OrderId</td>
+                                <td><span class="badge bg-light text-dark border">@o.CanteenName</span></td>
+                                <td>@o.CustomerName</td>
+                                <td>@o.ItemCount qty</td>
+                                <td class="fw-bold text-success">₹@o.SubTotal.ToString("N2")</td>
+                                <td>
+                                    <span class="badge @(o.PaymentStatus == "Paid" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis")">
+                                        @o.PaymentStatus
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill @StageBadgeClass(o.CurrentStage)">
+                                        @o.CurrentStage
+                                    </span>
+                                </td>
+                                <td class="text-end text-muted text-nowrap">@orderIst</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 js-quick-override"
+                                            data-order-id="@o.OrderId"
+                                            data-canteen-order-id="@o.CanteenOrderId"
+                                            data-stage="@o.CurrentStage"
+                                            data-payment="@o.PaymentStatus"
+                                            style="font-size: 0.76rem;">
+                                        <i class="bi bi-pencil-square me-1"></i>Override
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- 1. Force Order Stage & Payment Reconciliation Modal -->
+<div class="modal fade" id="forceOrderOverrideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Order & Payment Override</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <ul class="nav nav-pills nav-fill mb-3 bg-light p-1 rounded-pill" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-pill py-1 small fw-semibold"
+                                data-bs-toggle="tab"
+                                data-bs-target="#tabOrderStage"
+                                type="button"
+                                role="tab">
+                            Order Stage
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill py-1 small fw-semibold"
+                                data-bs-toggle="tab"
+                                data-bs-target="#tabPaymentFix"
+                                type="button"
+                                role="tab">
+                            Payment Reconcile
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Tab 1: Force Order Stage -->
+                    <div class="tab-pane fade show active" id="tabOrderStage" role="tabpanel">
+                        <form id="forceOrderStageForm">
+                            <div class="mb-3">
+                                <label for="overrideCanteenOrderId" class="form-label small fw-semibold">CanteenOrder ID *</label>
+                                <input type="number" id="overrideCanteenOrderId" class="form-control" placeholder="e.g. 42" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="overrideNewStage" class="form-label small fw-semibold">Target Stage *</label>
+                                <select id="overrideNewStage" class="form-select" required>
+                                    <option value="Order Placed">Order Placed</option>
+                                    <option value="Preparing">Preparing</option>
+                                    <option value="Ready">Ready</option>
+                                    <option value="Picked Up">Picked Up</option>
+                                    <option value="Cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                            <button type="submit" id="submitForceStageBtn" class="btn btn-primary w-100 rounded-pill fw-semibold">
+                                Apply Stage Override
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Tab 2: Payment Reconcile -->
+                    <div class="tab-pane fade" id="tabPaymentFix" role="tabpanel">
+                        <form id="reconcilePaymentForm">
+                            <div class="mb-3">
+                                <label for="reconcileOrderId" class="form-label small fw-semibold">Order ID *</label>
+                                <input type="number" id="reconcileOrderId" class="form-control" placeholder="e.g. 105" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="reconcilePaymentStatus" class="form-label small fw-semibold">New Payment Status *</label>
+                                <select id="reconcilePaymentStatus" class="form-select" required>
+                                    <option value="Paid">Paid (Auto-Enable Tracking & QR)</option>
+                                    <option value="Refunded">Refunded (Cancels Order)</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Failed">Failed</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="reconcileTxnRef" class="form-label small fw-semibold">Razorpay Payment ID / Reference (Optional)</label>
+                                <input type="text" id="reconcileTxnRef" class="form-control" placeholder="e.g. pay_Q1x9AbCdEf1234" />
+                            </div>
+                            <button type="submit" id="submitReconcileBtn" class="btn btn-success w-100 rounded-pill fw-semibold">
+                                Reconcile Payment Status
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Force Password Reset & Unlock Modal -->
+<div class="modal fade" id="forcePasswordResetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <form id="forcePasswordResetForm">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold">Force Reset User Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="resetUserIdentifier" class="form-label small fw-semibold">User Email or User ID *</label>
+                        <input type="text" id="resetUserIdentifier" class="form-control" placeholder="student@gndec.ac.in or owner email" required />
+                    </div>
+                    <div class="mb-2">
+                        <label for="resetNewPassword" class="form-label small fw-semibold">New Temporary Password *</label>
+                        <input type="text" id="resetNewPassword" class="form-control" minlength="6" placeholder="e.g. Canteen@2026" required />
+                        <small class="text-muted">Also unlocks locked accounts automatically.</small>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="submitForcePwdBtn" class="btn btn-dark rounded-pill px-4 fw-semibold">
+                        Reset Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const dashboardUrl = "@Url.Action("AdminDashboard", "Admin")";
+            const toggleCanteenUrl = "@Url.Action("ToggleCanteenStatus", "Admin")";
+            const notificationsUrl = "@Url.Action("Notifications", "Admin")";
+            const forceStageUrl = "@Url.Action("ForceOverrideOrderStage", "Admin")";
+            const reconcileUrl = "@Url.Action("ReconcileOrderPayment", "Admin")";
+            const forcePwdUrl = "@Url.Action("ForceResetUserPassword", "Admin")";
+            const cleanupUrl = "@Url.Action("CleanupAbandonedOrders", "Admin")";
+
+            const rootEl = document.getElementById("adminDashboardRoot");
+            const refreshBtn = document.getElementById("manualRefreshBtn");
+            const lastSyncClock = document.getElementById("lastSyncClock");
+
+            let currentDays = @Model.RangeDays;
+            let trendChart = null;
+            let shareChart = null;
+
+            const initialTrends = @Html.Raw(trendsJson);
+            const initialCanteens = @Html.Raw(canteenPerfJson);
+
+            function esc(str) {
+                return String(str ?? "")
+                    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function fmtIst(iso) {
+                if (!iso) return "";
+                const utc = /Z$|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`;
+                const d = new Date(utc);
+                if (isNaN(d.getTime())) return "";
+                return d.toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata", day: "2-digit", month: "short",
+                    hour: "2-digit", minute: "2-digit", hour12: true
+                });
+            }
+
+            function stageBadgeClass(stage) {
+                const s = (stage || "").toLowerCase();
+                if (s === "picked up" || s === "completed") return "bg-success-subtle text-success";
+                if (s === "ready") return "bg-primary-subtle text-primary";
+                if (s === "preparing") return "bg-warning-subtle text-warning-emphasis";
+                if (s === "cancelled") return "bg-danger-subtle text-danger";
+                return "bg-secondary-subtle text-secondary";
+            }
+
+            function notifyAlert(title, message, icon) {
+                if (typeof Swal !== "undefined") {
+                    Swal.fire(title, message, icon);
+                } else {
+                    alert(`${title}: ${message}`);
+                }
+            }
+
+            function renderTrendChart(dailyTrends) {
+                const canvas = document.getElementById("adminRevenueTrendChart");
+                if (!canvas || typeof Chart === "undefined") return;
+
+                const labels = dailyTrends.map(d => d.dateLabel ?? d.DateLabel);
+                const revenues = dailyTrends.map(d => Number(d.revenue ?? d.Revenue ?? 0));
+                const orders = dailyTrends.map(d => Number(d.paidOrdersCount ?? d.PaidOrdersCount ?? 0));
+
+                if (trendChart) {
+                    trendChart.data.labels = labels;
+                    trendChart.data.datasets[0].data = revenues;
+                    trendChart.data.datasets[1].data = orders;
+                    trendChart.update();
+                    return;
+                }
+
+                trendChart = new Chart(canvas, {
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                type: "bar",
+                                label: "Revenue (₹)",
+                                data: revenues,
+                                backgroundColor: "rgba(13, 110, 253, 0.8)",
+                                borderRadius: 6,
+                                maxBarThickness: 26,
+                                yAxisID: "y"
+                            },
+                            {
+                                type: "line",
+                                label: "Paid Orders",
+                                data: orders,
+                                borderColor: "#16a34a",
+                                backgroundColor: "#16a34a",
+                                tension: 0.35,
+                                borderWidth: 2.5,
+                                pointRadius: 3,
+                                yAxisID: "y1"
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: {
+                            legend: { position: "top" }
+                        },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: {
+                                beginAtZero: true,
+                                position: "left",
+                                grid: { color: "#f1f5f9" },
+                                ticks: { callback: v => `₹${v}` }
+                            },
+                            y1: {
+                                beginAtZero: true,
+                                position: "right",
+                                grid: { drawOnChartArea: false },
+                                ticks: { precision: 0 }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderShareChart(canteens) {
+                const canvas = document.getElementById("adminCanteenShareChart");
+                if (!canvas || typeof Chart === "undefined") return;
+
+                const activeSales = canteens.filter(c => Number(c.monthlyRevenue ?? c.MonthlyRevenue ?? 0) > 0);
+                const labels = activeSales.length
+                    ? activeSales.map(c => c.canteenName ?? c.CanteenName)
+                    : ["No Sales This Month"];
+                const values = activeSales.length
+                    ? activeSales.map(c => Number(c.monthlyRevenue ?? c.MonthlyRevenue ?? 0))
+                    : [1];
+                const palette = activeSales.length
+                    ? ["#0d6efd", "#16a34a", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899"]
+                    : ["#e2e8f0"];
+
+                if (shareChart) {
+                    shareChart.data.labels = labels;
+                    shareChart.data.datasets[0].data = values;
+                    shareChart.data.datasets[0].backgroundColor = palette;
+                    shareChart.update();
+                    return;
+                }
+
+                shareChart = new Chart(canvas, {
+                    type: "doughnut",
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: palette,
+                            borderWidth: 2,
+                            borderColor: "#ffffff"
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "64%",
+                        plugins: {
+                            legend: { position: "bottom" },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => activeSales.length
+                                        ? ` ${ctx.label}: ₹${Number(ctx.parsed || 0).toLocaleString("en-IN")}`
+                                        : " No monthly sales yet"
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function updateDashboardDOM(data) {
+                const todayRev = Number(data.todayRevenue ?? data.TodayRevenue ?? 0);
+                const growth = Number(data.todayGrowthPercent ?? data.TodayGrowthPercent ?? 0);
+                const monthlyRev = Number(data.monthlyRevenue ?? data.MonthlyRevenue ?? 0);
+                const todayOrders = data.todayOrdersCount ?? data.TodayOrdersCount ?? 0;
+                const liveOrders = data.liveActiveOrdersCount ?? data.LiveActiveOrdersCount ?? 0;
+                const readyOrders = data.readyOrdersCount ?? data.ReadyOrdersCount ?? 0;
+                const activeCanteens = data.activeCanteensCount ?? data.ActiveCanteensCount ?? 0;
+                const totalCanteens = data.totalCanteensCount ?? data.TotalCanteensCount ?? 0;
+                const menuItems = data.totalMenuItemsCount ?? data.TotalMenuItemsCount ?? 0;
+                const totalUsers = data.totalUsersCount ?? data.TotalUsersCount ?? 0;
+                const students = data.studentsCount ?? data.StudentsCount ?? 0;
+                const owners = data.canteenOwnersCount ?? data.CanteenOwnersCount ?? 0;
+                const pendingPay = data.pendingPaymentsCount ?? data.PendingPaymentsCount ?? 0;
+                const unreadNotif = data.unreadNotificationsCount ?? data.UnreadNotificationsCount ?? 0;
+
+                document.getElementById("kpiTodayRev").textContent = `₹${todayRev.toLocaleString("en-IN")}`;
+                const growthEl = document.getElementById("kpiTodayGrowth");
+                growthEl.textContent = `${growth >= 0 ? "+" : ""}${growth}% vs yesterday`;
+                growthEl.className = `${growth >= 0 ? "text-success" : "text-danger"} fw-semibold`;
+
+                document.getElementById("kpiMonthlyRev").textContent = `₹${monthlyRev.toLocaleString("en-IN")}`;
+                document.getElementById("kpiTodayOrders").textContent = `${todayOrders} paid orders today`;
+                document.getElementById("kpiLiveOrders").textContent = liveOrders;
+                document.getElementById("kpiReadyOrders").textContent = `${readyOrders} ready for pickup`;
+                document.getElementById("kpiCanteenHealth").textContent = `${activeCanteens} / ${totalCanteens}`;
+                document.getElementById("kpiMenuCount").textContent = `${menuItems} active menu items`;
+                document.getElementById("kpiTotalUsers").textContent = totalUsers;
+                document.getElementById("kpiUserSplit").textContent = `${students} students • ${owners} owners`;
+                document.getElementById("kpiPendingAlerts").textContent = pendingPay + unreadNotif;
+                document.getElementById("kpiAlertSplit").textContent = `${pendingPay} unpaid • ${unreadNotif} unread`;
+
+                // Charts
+                const trends = data.dailyTrends ?? data.DailyTrends ?? [];
+                const canteens = data.canteenPerformance ?? data.CanteenPerformance ?? [];
+                renderTrendChart(trends);
+                renderShareChart(canteens);
+
+                // Live Switchboard
+                const switchList = document.getElementById("canteenSwitchboardList");
+                if (!canteens.length) {
+                    switchList.innerHTML = `<div class="text-center py-4 text-muted small">No canteens registered yet.</div>`;
+                } else {
+                    switchList.innerHTML = canteens.map(c => {
+                        const cid = c.canteenId ?? c.CanteenId;
+                        const name = esc(c.canteenName ?? c.CanteenName);
+                        const isAct = Boolean(c.isActive ?? c.IsActive);
+                        const tRev = Number(c.todayRevenue ?? c.TodayRevenue ?? 0).toLocaleString("en-IN");
+                        const mRev = Number(c.monthlyRevenue ?? c.MonthlyRevenue ?? 0).toLocaleString("en-IN");
+                        const tOrd = c.todayOrdersCount ?? c.TodayOrdersCount ?? 0;
+                        const mCnt = c.totalMenuItems ?? c.TotalMenuItems ?? 0;
+
+                        return `
+                            <div class="adm-switch-row">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-bold text-dark">${name}</span>
+                                        <span class="badge rounded-pill ${isAct ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"} js-canteen-badge-${cid}">
+                                            ${isAct ? "Open" : "Offline"}
+                                        </span>
+                                    </div>
+                                    <small class="text-muted">
+                                        Today: <strong>₹${tRev}</strong> (${tOrd} orders) • Month: <strong>₹${mRev}</strong> • ${mCnt} items
+                                    </small>
+                                </div>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input js-canteen-toggle"
+                                           type="checkbox"
+                                           role="switch"
+                                           data-id="${cid}"
+                                           data-name="${name}"
+                                           style="width: 2.6em; height: 1.35em; cursor: pointer;"
+                                           ${isAct ? "checked" : ""} />
+                                </div>
+                            </div>`;
+                    }).join("");
+                }
+
+                // Alerts
+                const alerts = data.recentAlerts ?? data.RecentAlerts ?? [];
+                const alertList = document.getElementById("dashboardAlertsList");
+                if (!alerts.length) {
+                    alertList.innerHTML = `
+                        <div class="text-center py-4 text-muted small">
+                            <i class="bi bi-check-circle fs-3 d-block mb-1 text-success"></i>
+                            All caught up! No pending canteen issues.
+                        </div>`;
+                } else {
+                    alertList.innerHTML = alerts.map(a => {
+                        const isRead = Boolean(a.isRead ?? a.IsRead);
+                        return `
+                            <a href="${notificationsUrl}" class="adm-alert-item ${isRead ? "" : "unread"}">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge bg-dark" style="font-size: 0.68rem;">
+                                        <i class="bi bi-shop me-1"></i>${esc(a.canteenName ?? a.CanteenName)}
+                                    </span>
+                                    <small class="text-muted" style="font-size: 0.72rem;">${fmtIst(a.createdAt ?? a.CreatedAt)}</small>
+                                </div>
+                                <div class="fw-bold text-dark small text-truncate">${esc(a.title ?? a.Title)}</div>
+                                <div class="text-muted small text-truncate">${esc(a.message ?? a.Message)}</div>
+                            </a>`;
+                    }).join("");
+                }
+
+                // Recent Orders
+                const orders = data.recentOrders ?? data.RecentOrders ?? [];
+                const ordersBody = document.getElementById("recentOrdersBody");
+                if (!orders.length) {
+                    ordersBody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">No orders placed yet.</td></tr>`;
+                } else {
+                    ordersBody.innerHTML = orders.map(o => {
+                        const oid = o.orderId ?? o.OrderId;
+                        const coid = o.canteenOrderId ?? o.CanteenOrderId;
+                        const paySt = o.paymentStatus ?? o.PaymentStatus ?? "";
+                        const stg = o.currentStage ?? o.CurrentStage ?? "";
+                        const amt = Number(o.subTotal ?? o.SubTotal ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+
+                        return `
+                            <tr>
+                                <td class="fw-bold text-dark">#${oid}</td>
+                                <td><span class="badge bg-light text-dark border">${esc(o.canteenName ?? o.CanteenName)}</span></td>
+                                <td>${esc(o.customerName ?? o.CustomerName)}</td>
+                                <td>${o.itemCount ?? o.ItemCount ?? 0} qty</td>
+                                <td class="fw-bold text-success">₹${amt}</td>
+                                <td>
+                                    <span class="badge ${paySt === "Paid" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis"}">
+                                        ${esc(paySt)}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill ${stageBadgeClass(stg)}">${esc(stg)}</span>
+                                </td>
+                                <td class="text-end text-muted text-nowrap">${fmtIst(o.createdAt ?? o.CreatedAt)}</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 js-quick-override"
+                                            data-order-id="${oid}"
+                                            data-canteen-order-id="${coid}"
+                                            data-stage="${esc(stg)}"
+                                            data-payment="${esc(paySt)}"
+                                            style="font-size: 0.76rem;">
+                                        <i class="bi bi-pencil-square me-1"></i>Override
+                                    </button>
+                                </td>
+                            </tr>`;
+                    }).join("");
+                }
+
+                if (lastSyncClock) {
+                    lastSyncClock.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+                }
+            }
+
+            async function syncDashboard(showOpacity = false) {
+                if (document.hidden) return;
+                if (showOpacity) rootEl.classList.add("adm-syncing");
+
+                try {
+                    const res = await fetch(`${dashboardUrl}?days=${currentDays}`, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                        cache: "no-store"
+                    });
+                    if (!res.ok) return;
+
+                    const data = await res.json();
+                    updateDashboardDOM(data);
+                } catch (err) {
+                    console.error("Admin dashboard sync error:", err);
+                } finally {
+                    if (showOpacity) rootEl.classList.remove("adm-syncing");
+                }
+            }
+
+            // 7 Days / 30 Days Chart Toggle
+            document.querySelectorAll(".js-range-btn").forEach(btn => {
+                btn.addEventListener("click", function () {
+                    document.querySelectorAll(".js-range-btn").forEach(b => {
+                        b.classList.remove("btn-primary");
+                        b.classList.add("btn-outline-secondary");
+                    });
+                    this.classList.remove("btn-outline-secondary");
+                    this.classList.add("btn-primary");
+
+                    currentDays = parseInt(this.dataset.days, 10) || 7;
+                    syncDashboard(true);
+                });
+            });
+
+            // 1-Click Live Canteen Open / Offline Switchboard
+            document.getElementById("canteenSwitchboardList")?.addEventListener("change", async function (e) {
+                const toggle = e.target.closest(".js-canteen-toggle");
+                if (!toggle) return;
+
+                const canteenId = toggle.dataset.id;
+                const nextState = toggle.checked;
+                toggle.disabled = true;
+
+                try {
+                    const fd = new FormData();
+                    fd.append("canteenId", canteenId);
+                    fd.append("isActive", nextState.toString());
+
+                    const res = await fetch(toggleCanteenUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        const badge = document.querySelector(`.js-canteen-badge-${canteenId}`);
+                        if (badge) {
+                            badge.textContent = nextState ? "Open" : "Offline";
+                            badge.className = `badge rounded-pill ${nextState ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary"} js-canteen-badge-${canteenId}`;
+                        }
+                        if (typeof Swal !== "undefined") {
+                            Swal.fire({ toast: true, position: "top-end", icon: "success", title: data.message, showConfirmButton: false, timer: 2200 });
+                        }
+                        syncDashboard(false);
+                    } else {
+                        toggle.checked = !nextState;
+                        notifyAlert("Error", data.message, "error");
+                    }
+                } catch {
+                    toggle.checked = !nextState;
+                } finally {
+                    toggle.disabled = false;
+                }
+            });
+
+            // Row "Override" Button -> Modal Auto-Fill
+            document.getElementById("recentOrdersBody")?.addEventListener("click", function (e) {
+                const btn = e.target.closest(".js-quick-override");
+                if (!btn) return;
+
+                document.getElementById("overrideCanteenOrderId").value = btn.dataset.canteenOrderId || "";
+                document.getElementById("reconcileOrderId").value = btn.dataset.orderId || "";
+                document.getElementById("reconcileTxnRef").value = "";
+
+                const paymentSelect = document.getElementById("reconcilePaymentStatus");
+                if (Array.from(paymentSelect.options).some(o => o.value === btn.dataset.payment)) {
+                    paymentSelect.value = btn.dataset.payment;
+                } else {
+                    paymentSelect.value = "Paid";
+                }
+
+                const stageSelect = document.getElementById("overrideNewStage");
+                if (Array.from(stageSelect.options).some(o => o.value === btn.dataset.stage)) {
+                    stageSelect.value = btn.dataset.stage;
+                }
+
+                bootstrap.Modal.getOrCreateInstance(document.getElementById("forceOrderOverrideModal")).show();
+            });
+
+            // 1. Submit Force Order Stage Override
+            document.getElementById("forceOrderStageForm")?.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById("submitForceStageBtn");
+                btn.disabled = true;
+                btn.textContent = "Applying...";
+
+                try {
+                    const fd = new FormData();
+                    fd.append("canteenOrderId", document.getElementById("overrideCanteenOrderId").value);
+                    fd.append("newStage", document.getElementById("overrideNewStage").value);
+
+                    const res = await fetch(forceStageUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById("forceOrderOverrideModal")).hide();
+                        notifyAlert("Updated", data.message, "success");
+                        syncDashboard(true);
+                    } else {
+                        notifyAlert("Error", data.message, "error");
+                    }
+                } catch {
+                    notifyAlert("Error", "Could not apply stage override.", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Apply Stage Override";
+                }
+            });
+
+            // 2. Submit Payment Reconcile
+            document.getElementById("reconcilePaymentForm")?.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById("submitReconcileBtn");
+                btn.disabled = true;
+                btn.textContent = "Reconciling...";
+
+                try {
+                    const fd = new FormData();
+                    fd.append("orderId", document.getElementById("reconcileOrderId").value);
+                    fd.append("paymentStatus", document.getElementById("reconcilePaymentStatus").value);
+                    fd.append("transactionReference", document.getElementById("reconcileTxnRef").value);
+
+                    const res = await fetch(reconcileUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById("forceOrderOverrideModal")).hide();
+                        notifyAlert("Reconciled", data.message, "success");
+                        syncDashboard(true);
+                    } else {
+                        notifyAlert("Error", data.message, "error");
+                    }
+                } catch {
+                    notifyAlert("Error", "Could not reconcile payment status.", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Reconcile Payment Status";
+                }
+            });
+
+            // 3. Submit Force Password Reset
+            document.getElementById("forcePasswordResetForm")?.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById("submitForcePwdBtn");
+                btn.disabled = true;
+                btn.textContent = "Resetting...";
+
+                try {
+                    const fd = new FormData();
+                    fd.append("userIdentifier", document.getElementById("resetUserIdentifier").value);
+                    fd.append("newPassword", document.getElementById("resetNewPassword").value);
+
+                    const res = await fetch(forcePwdUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    if (data.success) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById("forcePasswordResetModal")).hide();
+                        this.reset();
+                        notifyAlert("Password Reset", data.message, "success");
+                    } else {
+                        notifyAlert("Error", data.message, "error");
+                    }
+                } catch {
+                    notifyAlert("Error", "Could not reset user password.", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Reset Password";
+                }
+            });
+
+            // 4. Cleanup Abandoned Unpaid Orders (>2 Hours)
+            document.getElementById("cleanupAbandonedBtn")?.addEventListener("click", async function () {
+                const btn = this;
+                let confirmed = true;
+
+                if (typeof Swal !== "undefined") {
+                    const ask = await Swal.fire({
+                        title: "Cleanup Stale Unpaid Orders?",
+                        text: "All pending unpaid orders older than 2 hours will be marked Cancelled.",
+                        icon: "warning",
+                        showCancelButton: true,
+                        confirmButtonColor: "#dc3545",
+                        confirmButtonText: "Yes, Cleanup Now"
+                    });
+                    confirmed = ask.isConfirmed;
+                } else {
+                    confirmed = confirm("Mark all pending unpaid orders older than 2 hours as Cancelled?");
+                }
+                if (!confirmed) return;
+
+                btn.disabled = true;
+                try {
+                    const fd = new FormData();
+                    fd.append("olderThanHours", "2");
+
+                    const res = await fetch(cleanupUrl, { method: "POST", body: fd });
+                    const data = await res.json();
+
+                    notifyAlert(
+                        data.success ? "Cleanup Complete" : "Error",
+                        data.message,
+                        data.success ? "success" : "error"
+                    );
+                    if (data.success) syncDashboard(true);
+                } catch {
+                    notifyAlert("Error", "Cleanup failed.", "error");
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            refreshBtn?.addEventListener("click", () => syncDashboard(true));
+
+            // Initial charts render + 30s live auto-sync
+            renderTrendChart(initialTrends);
+            renderShareChart(initialCanteens);
+            setInterval(() => syncDashboard(false), 30000);
+        })();
+    </script>
+}

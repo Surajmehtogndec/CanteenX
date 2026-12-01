@@ -4,6 +4,19 @@
     ViewData["Title"] = $"Order #{Model.OrderId}";
     var isPaid = string.Equals(Model.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase);
     var isCancelled = string.Equals(Model.OrderStatus, "Cancelled", StringComparison.OrdinalIgnoreCase);
+
+    var canteenOrdersList = Model.CanteenOrders ?? new List<CanteenX.Models.Orders.CanteenOrderResponseDto>();
+    var validCanteenNames = canteenOrdersList
+        .Select(c => !string.IsNullOrWhiteSpace(c.CanteenName)
+            ? c.CanteenName.Trim()
+            : (c.CanteenId > 0 ? $"Canteen #{c.CanteenId}" : null))
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .Distinct()
+        .ToList();
+
+    var headerCanteenTitle = validCanteenNames.Any()
+        ? string.Join(" • ", validCanteenNames)
+        : "Campus Canteen";
 }
 
 <style>
@@ -183,6 +196,7 @@
         display: grid;
         place-items: center;
         font-size: 1.1rem;
+        flex-shrink: 0;
     }
 
     .item-row {
@@ -315,8 +329,15 @@
     <div class="tracking-card">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h5 class="section-title mb-0">Order Journey</h5>
-             
+                <h5 class="section-title mb-1">Order Journey</h5>
+                <div class="d-flex align-items-center flex-wrap gap-2 small text-muted">
+                    
+                   
+                    <span class="badge rounded-pill"
+                          style="background:#fff0ee; color:#e8281a; border:1px solid #ffd6d1; font-weight:600; font-size:0.78rem;">
+                        <i class="fa-solid fa-store me-1"></i>@headerCanteenTitle
+                    </span>
+                </div>
             </div>
 
             <div class="d-flex align-items-center gap-2">
@@ -328,12 +349,6 @@
                 </span>
             </div>
         </div>
-
-        <!-- Live ETA & Progress Strip (Shown automatically for Paid active orders) -->
-        @if (isPaid && !isCancelled)
-        {
-           
-        }
 
         @{
             var initialStage = (!isPaid || isCancelled) ? 0 : 1;
@@ -396,16 +411,19 @@
             Track preparation separately for each canteen.
         </p>
 
-        @foreach (var canteenOrder in Model.CanteenOrders)
+        @foreach (var canteenOrder in canteenOrdersList)
         {
+            var resolvedCanteenName = !string.IsNullOrWhiteSpace(canteenOrder.CanteenName)
+                ? canteenOrder.CanteenName.Trim()
+                : (canteenOrder.CanteenId > 0 ? $"Canteen #{canteenOrder.CanteenId}" : "Campus Canteen");
+
             <div class="canteen-card"
                  data-canteen-order-id="@canteenOrder.CanteenOrderId"
-                 data-canteen-name="@canteenOrder.CanteenName">
+                 data-canteen-name="@resolvedCanteenName">
+
+               
 
                 
-
-              
-
                 <!-- Counter Pickup QR Code Pass (Auto-hidden once Picked Up) -->
                 <div class="pickup-qr-box d-none js-qr-box">
                     <div>
@@ -413,9 +431,9 @@
                             <i class="fa-solid fa-qrcode text-danger me-1"></i> Counter Pickup Pass
                         </div>
                         <small class="text-muted d-block mt-1">
-                            Show this QR code to the canteen staff when collecting your order.
+                            Show this QR code to the <strong>@resolvedCanteenName</strong> staff when collecting your order.
                         </small>
-
+                        <span class="pickup-token-code js-qr-token-text"></span>
                     </div>
                     <div class="pickup-qr-canvas js-qr-canvas"></div>
                 </div>
@@ -511,7 +529,6 @@
             let prevStageMap = {};
             let pollIntervalId = null;
 
-            // Safely parse MySQL UTC DateTime strings even when trailing 'Z' is omitted
             function parseUtcDate(value) {
                 if (!value) return null;
                 const str = String(value).trim();
@@ -540,7 +557,6 @@
                 return 0;
             }
 
-            // 1. Browser Notification Permission UI
             function initNotificationUI() {
                 if (!isPaid || isCancelled || !("Notification" in window)) return;
 
@@ -570,7 +586,6 @@
                 }
             }
 
-            // 2. Trigger Ready Notification (Once per CanteenOrder)
             function triggerReadyNotification(canteenOrderId, canteenName) {
                 const storageKey = `cx_ready_notified_${canteenOrderId}`;
                 if (localStorage.getItem(storageKey) === "1") return;
@@ -597,7 +612,6 @@
                 }
             }
 
-            // 3. Render 4-Step Timeline & Stage Timestamps
             function updateTimelineUI(trackings) {
                 if (!trackings.length) return;
 
@@ -647,7 +661,6 @@
                 });
             }
 
-            // 4. Render Pickup QR Codes (Shown until Picked Up)
             function renderCanteenQrCodes(trackings) {
                 if (typeof QRCode === "undefined") return;
 
@@ -663,7 +676,6 @@
                     const stageNum = getStageNumber(t.currentStage);
                     const token = (t.pickupToken || t.PickupToken || "").trim();
 
-                    // Live transition to Picked Up -> notify student right away
                     const prevStage = prevStageMap[t.canteenOrderId];
                     if (prevStage !== undefined && prevStage < 4 && stageNum >= 4) {
                         const canteenName = card.getAttribute("data-canteen-name") || "Campus Canteen";
@@ -673,7 +685,6 @@
                     }
                     prevStageMap[t.canteenOrderId] = stageNum;
 
-                    // Hide QR once Picked Up or if no token exists
                     if (!token || stageNum >= 4) {
                         qrBox.classList.add("d-none");
                         return;
@@ -682,7 +693,6 @@
                     qrBox.classList.remove("d-none");
                     if (tokenLabel) tokenLabel.textContent = token;
 
-                    // Prevent re-drawing the same QR on every poll
                     if (qrCanvas.dataset.renderedToken === token) return;
 
                     qrCanvas.innerHTML = "";
@@ -698,7 +708,6 @@
                 });
             }
 
-            // 5. Render Per-Canteen Cards & Live Countdown
             function renderLiveTick() {
                 if (!isPaid || isCancelled || !latestTrackings.length) return;
 
@@ -771,7 +780,6 @@
                         }
                     }
 
-                    // Calculate overall progress for active (Order Placed / Preparing) orders
                     if (stageNum < 3 && placedDate && readyTargetDate) {
                         const totalSec = Math.max(1, (readyTargetDate.getTime() - placedDate.getTime()) / 1000);
                         const elapsedSec = Math.max(0, (nowMs - placedDate.getTime()) / 1000);
@@ -788,7 +796,6 @@
                     }
                 });
 
-                // Update top Live ETA Strip
                 if (!liveEtaStrip) return;
                 liveEtaStrip.classList.remove("d-none", "is-ready");
 
@@ -822,7 +829,6 @@
                 }
             }
 
-            // 6. Fetch Live Tracking from MVC -> API
             async function fetchLiveTracking() {
                 if (!isPaid || isCancelled) return;
 
@@ -838,7 +844,6 @@
                     renderCanteenQrCodes(latestTrackings);
                     renderLiveTick();
 
-                    // Stop polling once every canteen order is Picked Up
                     if (latestTrackings.every(t => getStageNumber(t.currentStage) >= 4) && pollIntervalId) {
                         clearInterval(pollIntervalId);
                         pollIntervalId = null;
@@ -852,8 +857,8 @@
 
             if (isPaid && !isCancelled) {
                 fetchLiveTracking();
-                pollIntervalId = setInterval(fetchLiveTracking, 10000); // Sync with DB every 10s
-                setInterval(renderLiveTick, 1000);                      // Smooth 1s countdown tick
+                pollIntervalId = setInterval(fetchLiveTracking, 10000);
+                setInterval(renderLiveTick, 1000);
             }
         })();
     </script>

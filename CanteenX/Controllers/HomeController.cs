@@ -20,6 +20,19 @@ namespace CanteenX.Controllers
         public IActionResult Login() => View();
         public IActionResult MyOrders() => View();
 
+        [HttpGet]
+        public IActionResult Maintenance()
+        {
+            var settings = HttpContext.Items["PlatformSettings"] as CanteenX.Models.Admin.PublicPlatformSettingsDto
+                           ?? new CanteenX.Models.Admin.PublicPlatformSettingsDto();
+
+            if (!settings.IsMaintenanceMode)
+                return RedirectToAction("Index", "Home");
+
+            ViewBag.MaintenanceMessage = settings.MaintenanceMessage;
+            return View();
+        }
+
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
             {
                 if (User.Identity != null && User.Identity.IsAuthenticated)

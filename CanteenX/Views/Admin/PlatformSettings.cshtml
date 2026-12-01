@@ -1,0 +1,165 @@
+﻿@model CanteenX.Models.Admin.PlatformSettingsViewModel
+
+@{
+    ViewData["Title"] = "Platform Settings";
+    Layout = "_AdminLayout";
+    var updatedIst = Model.UpdatedAt.AddMinutes(330).ToString("dd MMM yyyy, hh:mm tt");
+}
+
+<style>
+    .gov-wrap { padding: 4px 2px 48px; }
+    .gov-banner {
+        background: linear-gradient(125deg, #0f172a, #1e293b);
+        color: #fff;
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 22px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    .gov-card {
+        background: #fff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 24px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+    .gov-toggle-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px 18px;
+    }
+</style>
+
+<div class="container-fluid gov-wrap">
+    <div class="gov-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <small class="text-white-50 fw-semibold">GOVERNANCE • SYSTEM CONFIGURATION</small>
+            <h3 class="fw-bold mb-1">Platform Settings</h3>
+            <p class="text-white-50 mb-0 small">
+                Control campus-wide maintenance mode, live student announcement banner, prep time, and platform commission.
+            </p>
+        </div>
+        <span class="badge bg-white bg-opacity-10 text-white px-3 py-2 fw-normal">
+            Last updated by @(Model.UpdatedBy ?? "System") • @updatedIst
+        </span>
+    </div>
+
+    <form id="platformSettingsForm">
+        <div class="row g-4">
+            <!-- Maintenance Mode & Banner -->
+            <div class="col-lg-7">
+                <div class="gov-card h-100">
+                    <h5 class="fw-bold mb-3">Availability & Campus Announcements</h5>
+
+                    <div class="gov-toggle-box d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="fw-bold text-dark">
+                                <i class="bi bi-cone-striped text-danger me-1"></i>Maintenance Mode
+                            </div>
+                            <small class="text-muted">Pause new student orders during exams, holidays, or system updates.</small>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="chkMaintenance"
+                                   style="width: 2.8em; height: 1.45em; cursor: pointer;"
+                                   @(Model.IsMaintenanceMode ? "checked" : "") />
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="txtMaintenanceMsg" class="form-label small fw-semibold text-muted">Maintenance Message</label>
+                        <textarea id="txtMaintenanceMsg" rows="2" class="form-control" maxlength="300">@Model.MaintenanceMessage</textarea>
+                    </div>
+
+                    <hr class="my-3" />
+
+                    <div class="gov-toggle-box d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="fw-bold text-dark">
+                                <i class="bi bi-megaphone-fill text-primary me-1"></i>Student Announcement Banner
+                            </div>
+                            <small class="text-muted">Display a live notice strip at the top of the student home page.</small>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="chkAnnouncement"
+                                   style="width: 2.8em; height: 1.45em; cursor: pointer;"
+                                   @(Model.IsAnnouncementActive ? "checked" : "") />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="txtAnnouncementBanner" class="form-label small fw-semibold text-muted">Announcement Text</label>
+                        <input type="text" id="txtAnnouncementBanner" class="form-control" maxlength="300"
+                               value="@Model.AnnouncementBanner"
+                               placeholder="e.g. TechFest Special: All canteens open till 8:00 PM today!" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Operational Defaults -->
+            <div class="col-lg-5">
+                <div class="gov-card h-100 d-flex flex-column">
+                    <h5 class="fw-bold mb-3">Operational & Financial Defaults</h5>
+
+                    <div class="mb-3">
+                        <label for="numPrepTime" class="form-label small fw-semibold text-muted">Default Order Prep Time (Minutes)</label>
+                        <input type="number" id="numPrepTime" class="form-control" min="5" max="120"
+                               value="@Model.DefaultPrepTimeMinutes" required />
+                        <small class="text-muted">Used to calculate live ETA countdown for newly paid orders.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="numCommission" class="form-label small fw-semibold text-muted">Platform Commission (%)</label>
+                        <input type="number" id="numCommission" class="form-control" min="0" max="50" step="0.25"
+                               value="@Model.PlatformCommissionPercent" required />
+                        <small class="text-muted">Applied automatically in Canteen Settlements & Payout Reports.</small>
+                    </div>
+
+                    <div class="mt-auto pt-3 border-top d-flex justify-content-end">
+                        <button type="submit" id="saveSettingsBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i>Save Platform Settings
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("platformSettingsForm")?.addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById("saveSettingsBtn");
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
+
+            const payload = {
+                isMaintenanceMode: document.getElementById("chkMaintenance").checked,
+                maintenanceMessage: document.getElementById("txtMaintenanceMsg").value.trim(),
+                isAnnouncementActive: document.getElementById("chkAnnouncement").checked,
+                announcementBanner: document.getElementById("txtAnnouncementBanner").value.trim(),
+                defaultPrepTimeMinutes: parseInt(document.getElementById("numPrepTime").value, 10) || 15,
+                platformCommissionPercent: parseFloat(document.getElementById("numCommission").value) || 0
+            };
+
+            try {
+                const res = await fetch("@Url.Action("SavePlatformSettings", "Admin")", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+
+                if (typeof Swal !== "undefined") {
+                    Swal.fire(data.success ? "Saved!" : "Error", data.message, data.success ? "success" : "error");
+                } else {
+                    alert(data.message);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i>Save Platform Settings`;
+            }
+        });
+    </script>
+}

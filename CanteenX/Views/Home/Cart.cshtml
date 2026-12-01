@@ -323,10 +323,22 @@
                 amount: payData.amount,
                 currency: payData.currency || 'INR',
                 name: 'CanteenX',
+                description: `Food Order #${orderId}`,
+                image: '/img/GNDEC.jpg',
                 description: `Order #${orderId}`,
                 order_id: payData.razorPayOrderId || payData.razorpayOrderId,
+                prefill: {
+                 name: '@User.Identity?.Name',
+                 email: '',
+                 contact: ''
+                 },
+                  notes: {
+                  project: 'CanteenX',
+                  order_id: String(orderId)
+                  },
                 theme: {
-                    color: '#ff3b30'
+                    color: '#ff3b30',
+                    backdrop_color: '#f8f9fa'
                 },
                 handler: async function (rzpResponse) {
                     await verifyRazorpayPayment({
@@ -344,7 +356,9 @@
                             'Payment Cancelled',
                             `Order #${orderId} is saved as Pending. You can complete payment anytime.`
                         );
-                    }
+                    },
+                    confirm_close: true,
+                    escape: true
                 }
             };
 

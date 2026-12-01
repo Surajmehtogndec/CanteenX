@@ -35,6 +35,7 @@
     public class OrderDetailsResponseDto
     {
         public int OrderId { get; set; }
+        public string CanteenName { get; set; } = null!;
         public string TotalAmount { get; set; } = "0.00";
         public string OrderStatus { get; set; } = string.Empty;
         public string PaymentStatus { get; set; } = string.Empty;

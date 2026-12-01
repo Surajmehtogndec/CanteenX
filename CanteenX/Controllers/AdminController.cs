@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 
 namespace CanteenX.Controllers
@@ -432,6 +433,223 @@ namespace CanteenX.Controllers
                 cancellationToken);
 
             return Json(new { success });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> AdminDashboard(
+    int days = 7,
+    CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var model = await _adminService.GetDashboardAsync(token, days, cancellationToken);
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Json(model);
+
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ToggleCanteenStatus(
+            int canteenId,
+            bool isActive,
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _adminService.ToggleCanteenStatusAsync(
+                token,
+                canteenId,
+                isActive,
+                cancellationToken);
+
+            return Json(new { success, message, isActive });
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> ForceOverrideOrderStage(
+    int canteenOrderId,
+    string newStage,
+    CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _adminService.ForceOverrideOrderStageAsync(
+                token, canteenOrderId, newStage, cancellationToken);
+
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ReconcileOrderPayment(
+            int orderId,
+            string paymentStatus,
+            string? transactionReference,
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _adminService.ReconcileOrderPaymentAsync(
+                token, orderId, paymentStatus, transactionReference, cancellationToken);
+
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ForceResetUserPassword(
+            string userIdentifier,
+            string newPassword,
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _adminService.ForceResetUserPasswordAsync(
+                token, userIdentifier, newPassword, cancellationToken);
+
+            return Json(new { success, message });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CleanupAbandonedOrders(
+            int olderThanHours = 2,
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message, affectedCount) = await _adminService.CleanupAbandonedOrdersAsync(
+                token, olderThanHours, cancellationToken);
+
+            return Json(new { success, message, affectedCount });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> PlatformSettings(CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var model = await _adminService.GetPlatformSettingsAsync(token, cancellationToken);
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SavePlatformSettings(
+            [FromBody] PlatformSettingsViewModel model,
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var (success, message) = await _adminService.UpdatePlatformSettingsAsync(token, model, cancellationToken);
+            return Json(new { success, message });
+        }
+        [HttpGet]
+        public async Task<IActionResult> AuditLogs(
+    string? role = "All",
+    string? actionType = "All",
+    string? search = "",
+    string? fromDate = "",
+    string? toDate = "",
+    CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            var logs = await _adminService.GetAuditLogsAsync(
+                token, role, actionType, search, fromDate, toDate, 250, cancellationToken);
+
+            var model = new AdminAuditLogsViewModel
+            {
+                SelectedRole = string.IsNullOrWhiteSpace(role) ? "All" : role,
+                SelectedActionType = string.IsNullOrWhiteSpace(actionType) ? "All" : actionType,
+                SearchTerm = search ?? string.Empty,
+                FromDate = fromDate ?? string.Empty,
+                ToDate = toDate ?? string.Empty,
+                Logs = logs
+            };
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Json(model);
+
+            return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> DownloadAuditLogsTxt(
+            string? role = "All",
+            string? actionType = "All",
+            string? search = "",
+            string? fromDate = "",
+            string? toDate = "",
+            CancellationToken cancellationToken = default)
+        {
+            var token = HttpContext.Items["CanteenX_NewJwt"] as string
+                        ?? Request.Cookies["jwt_token"]
+                        ?? string.Empty;
+
+            // Export ke liye 5000 tak filtered records fetch karein
+            var logs = await _adminService.GetAuditLogsAsync(
+                token, role, actionType, search, fromDate, toDate, 5000, cancellationToken);
+
+            var nowIst = DateTime.UtcNow.AddMinutes(330);
+            var sb = new StringBuilder();
+
+            sb.AppendLine("====================================================================================");
+            sb.AppendLine("                         CANTEENX - SYSTEM AUDIT LOG REPORT                         ");
+            sb.AppendLine("====================================================================================");
+            sb.AppendLine($"Generated At (IST) : {nowIst:dd MMM yyyy, hh:mm:ss tt}");
+            sb.AppendLine($"Generated By       : {User.Identity?.Name ?? "Admin"}");
+            sb.AppendLine($"Role Filter        : {(string.IsNullOrWhiteSpace(role) ? "All" : role)}");
+            sb.AppendLine($"Action Filter      : {(string.IsNullOrWhiteSpace(actionType) ? "All" : actionType)}");
+            sb.AppendLine($"Date Range (IST)   : {(string.IsNullOrWhiteSpace(fromDate) ? "Start" : fromDate)} to {(string.IsNullOrWhiteSpace(toDate) ? "Today" : toDate)}");
+            if (!string.IsNullOrWhiteSpace(search))
+                sb.AppendLine($"Search Keyword     : {search}");
+            sb.AppendLine($"Total Records      : {logs.Count}");
+            sb.AppendLine("====================================================================================");
+            sb.AppendLine();
+
+            if (!logs.Any())
+            {
+                sb.AppendLine("No audit records found matching the selected filters.");
+            }
+            else
+            {
+                foreach (var log in logs)
+                {
+                    var logIst = log.CreatedAt.AddMinutes(330).ToString("dd MMM yyyy, hh:mm:ss tt");
+                    var target = string.IsNullOrWhiteSpace(log.TargetId)
+                        ? log.EntityName
+                        : $"{log.EntityName} #{log.TargetId}";
+
+                    sb.AppendLine($"[#{log.AuditLogId}] {logIst} IST");
+                    sb.AppendLine($"  User    : {log.AdminName} ({log.UserRole})");
+                    sb.AppendLine($"  Action  : {log.ActionType}  |  Target: {target}");
+                    sb.AppendLine($"  Details : {log.Details}");
+                    sb.AppendLine("------------------------------------------------------------------------------------");
+                }
+            }
+
+            var fileName = $"CanteenX_AuditLogs_{(string.IsNullOrWhiteSpace(role) ? "All" : role)}_{nowIst:yyyyMMdd_HHmmss}.txt";
+            var fileBytes = Encoding.UTF8.GetBytes(sb.ToString());
+
+            return File(fileBytes, "text/plain; charset=utf-8", fileName);
         }
 
     }

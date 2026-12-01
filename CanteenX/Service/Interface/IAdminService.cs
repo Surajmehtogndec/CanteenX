@@ -47,5 +47,53 @@ namespace CanteenX.Service.Interface
             int notificationId,
             CancellationToken ct = default);
 
+        Task<AdminDashboardViewModel> GetDashboardAsync(
+         string token,
+         int days = 7,
+         CancellationToken cancellationToken = default);
+
+        Task<(bool Success, string Message)> ToggleCanteenStatusAsync(
+            string token,
+            int canteenId,
+            bool isActive,
+            CancellationToken cancellationToken = default);
+
+
+        Task<(bool Success, string Message)> ForceOverrideOrderStageAsync(
+          string token,
+          int canteenOrderId,
+          string newStage,
+          CancellationToken cancellationToken = default);
+
+        Task<(bool Success, string Message)> ReconcileOrderPaymentAsync(
+            string token,
+            int orderId,
+            string paymentStatus,
+            string? transactionReference = null,
+            CancellationToken cancellationToken = default);
+
+        Task<(bool Success, string Message)> ForceResetUserPasswordAsync(
+            string token,
+            string userIdentifier,
+            string newPassword,
+            CancellationToken cancellationToken = default);
+
+        Task<(bool Success, string Message, int AffectedCount)> CleanupAbandonedOrdersAsync(
+            string token,
+            int olderThanHours = 2,
+            CancellationToken cancellationToken = default);
+
+        Task<PlatformSettingsViewModel> GetPlatformSettingsAsync(string token, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> UpdatePlatformSettingsAsync(string token, PlatformSettingsViewModel model, CancellationToken cancellationToken = default);
+        Task<List<AdminAuditLogItem>> GetAuditLogsAsync(
+          string token,
+          string? role = null,
+          string? actionType = null,
+          string? search = null,
+          string? fromDate = null,
+          string? toDate = null,
+          int limit = 200,
+          CancellationToken cancellationToken = default);
+
     }
 }

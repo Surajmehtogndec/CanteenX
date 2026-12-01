@@ -1,0 +1,266 @@
+﻿@{
+    ViewData["Title"] = "Scheduled Maintenance";
+    Layout = null;
+    var maintenanceMsg = ViewBag.MaintenanceMessage as string;
+    if (string.IsNullOrWhiteSpace(maintenanceMsg))
+    {
+        maintenanceMsg = "CanteenX is currently under scheduled maintenance. Ordering will resume shortly.";
+    }
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scheduled Maintenance - CanteenX</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <link href="~/lib/boostrap/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/lib/boostrap/css/bootstrap-icons.css" rel="stylesheet" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/favicon.png" asp-append-version="true" />
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+            font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at top right, #2b161a 0%, #111116 48%, #0b0d14 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #0f172a;
+            overflow-x: hidden;
+        }
+
+        .maint-card {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            background: #ffffff;
+            border-radius: 26px;
+            padding: 40px 34px 32px;
+            text-align: center;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.42);
+            overflow: hidden;
+            animation: cardFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .maint-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #e8281a, #ff7a18, #e8281a);
+            background-size: 200% 100%;
+            animation: barSlide 3.5s linear infinite;
+        }
+
+        .maint-brand {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: #111115;
+            letter-spacing: -0.3px;
+            margin-bottom: 18px;
+        }
+
+        .maint-brand span {
+            color: #e8281a;
+        }
+
+        .maint-icon-wrap {
+            width: 78px;
+            height: 78px;
+            border-radius: 22px;
+            margin: 0 auto 18px;
+            background: linear-gradient(135deg, #fff1f0, #ffe4e2);
+            border: 1px solid #fecaca;
+            color: #e8281a;
+            display: grid;
+            place-items: center;
+            font-size: 2.15rem;
+            box-shadow: 0 12px 24px rgba(232, 40, 26, 0.14);
+        }
+
+        .maint-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 14px;
+            border-radius: 50px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            margin-bottom: 14px;
+        }
+
+        .maint-pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            animation: pulseDot 1.6s infinite;
+        }
+
+        .maint-title {
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 10px;
+        }
+
+        .maint-msg {
+            font-size: 0.94rem;
+            line-height: 1.65;
+            color: #475569;
+            margin-bottom: 26px;
+            word-break: break-word;
+        }
+
+        .maint-actions {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-maint-primary {
+            background: #e8281a;
+            color: #ffffff;
+            border: none;
+            border-radius: 50px;
+            padding: 11px 24px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .btn-maint-primary:hover {
+            background: #cc1f13;
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .btn-maint-outline {
+            background: #f8fafc;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 50px;
+            padding: 11px 22px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .btn-maint-outline:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        .maint-footer {
+            margin-top: 26px;
+            padding-top: 16px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 0.78rem;
+            color: #94a3b8;
+        }
+
+        @@keyframes cardFadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @@keyframes barSlide {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+
+        @@keyframes pulseDot {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+            70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        @@media (max-width: 480px) {
+            .maint-card {
+                padding: 32px 22px 26px;
+            }
+
+            .maint-title {
+                font-size: 1.32rem;
+            }
+
+            .btn-maint-primary,
+            .btn-maint-outline {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="maint-card" role="main">
+        <div class="maint-brand">Canteen<span>X</span></div>
+
+        <div class="maint-icon-wrap">
+            <i class="bi bi-cone-striped"></i>
+        </div>
+
+        <div>
+            <span class="maint-status-pill">
+                <span class="maint-pulse-dot"></span>
+                Scheduled Maintenance
+            </span>
+        </div>
+
+        <h1 class="maint-title">We'll Be Back Shortly</h1>
+
+        <p class="maint-msg">@maintenanceMsg</p>
+
+        <div class="maint-actions">
+            <a asp-controller="Home" asp-action="Index" class="btn-maint-primary">
+                <i class="bi bi-arrow-clockwise"></i>
+                Check Again
+            </a>
+            <a asp-controller="Account" asp-action="Login" class="btn-maint-outline">
+                <i class="bi bi-shield-lock"></i>
+                Admin / Staff Login
+            </a>
+        </div>
+
+        <div class="maint-footer">
+            &copy; @DateTime.Now.Year CanteenX • Smart Campus Dining Portal
+        </div>
+    </main>
+</body>
+</html>

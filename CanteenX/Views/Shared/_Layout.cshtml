@@ -1,5 +1,7 @@
 ﻿@using System.Security.Claims
+@using System.Text.Json
 @using Microsoft.Extensions.Configuration
+@using CanteenX.Models.Admin
 @inject IConfiguration Configuration
 @{
     var apiBaseUrl = Configuration["ApiSettings:BaseUrl"];
@@ -25,6 +27,12 @@
     var userInitial = displayName[0].ToString().ToUpperInvariant();
     var userEmail = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
     var userRole = User.FindFirstValue(ClaimTypes.Role) ?? "Student";
+
+    // Live Platform Settings from PlatformStatusMiddleware
+    var platformSettings = Context.Items["PlatformSettings"] as PublicPlatformSettingsDto;
+    var showAnnouncement = platformSettings != null
+        && platformSettings.IsAnnouncementActive
+        && !string.IsNullOrWhiteSpace(platformSettings.AnnouncementBanner);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -47,6 +55,259 @@
     <link rel="stylesheet" href="~/CanteenX.styles.css" asp-append-version="true" />
     <link rel="icon" type="image/png" href="~/favicon.png" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+
+    <style>
+        /* ============================================================
+           FLOATING ANIMATED ANNOUNCEMENT SIDE WIDGET
+           ============================================================ */
+        .cx-ad-widget {
+            position: fixed;
+            left: 22px;
+            bottom: 24px;
+            width: 340px;
+            max-width: calc(100vw - 32px);
+            z-index: 1045;
+            background: linear-gradient(135deg, rgba(17, 17, 22, 0.95), rgba(34, 18, 22, 0.95));
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            color: #ffffff;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(232, 40, 26, 0.18);
+            overflow: hidden;
+            transform: translateX(-130%);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+        }
+
+        .cx-ad-widget.is-visible {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Top Animated Gradient Accent Bar */
+        .cx-ad-widget::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #e8281a, #ff7a18, #facc15, #e8281a);
+            background-size: 250% 100%;
+            animation: cxAdGradient 4s linear infinite;
+        }
+
+        /* Subtle Glossy Shimmer Sweep */
+        .cx-ad-shimmer {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.07) 50%, transparent 75%);
+            animation: cxAdShimmer 5.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .cx-ad-inner {
+            position: relative;
+            z-index: 1;
+            padding: 15px 16px 14px;
+        }
+
+        .cx-ad-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .cx-ad-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: #fde68a;
+            background: rgba(232, 40, 26, 0.22);
+            border: 1px solid rgba(232, 40, 26, 0.45);
+            padding: 4px 10px;
+            border-radius: 50px;
+        }
+
+        .cx-ad-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+            animation: cxAdPulse 1.6s infinite;
+        }
+
+        .cx-ad-close {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.75);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+
+        .cx-ad-close:hover {
+            background: rgba(232, 40, 26, 0.85);
+            color: #ffffff;
+            transform: rotate(90deg);
+        }
+
+        .cx-ad-body {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .cx-ad-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 13px;
+            flex-shrink: 0;
+            background: linear-gradient(135deg, #e8281a, #ff5e3a);
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-size: 1.05rem;
+            box-shadow: 0 8px 18px rgba(232, 40, 26, 0.35);
+            animation: cxAdWiggle 3.2s ease-in-out infinite;
+        }
+
+        .cx-ad-text {
+            font-size: 0.86rem;
+            line-height: 1.48;
+            color: rgba(255, 255, 255, 0.94);
+            font-weight: 500;
+            word-break: break-word;
+        }
+
+        .cx-ad-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.09);
+            font-size: 0.74rem;
+        }
+
+        .cx-ad-brand {
+            color: rgba(255, 255, 255, 0.55);
+            font-weight: 500;
+        }
+
+        .cx-ad-cta {
+            color: #ffffff;
+            background: #e8281a;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 50px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .cx-ad-cta:hover {
+            background: #ff3b2d;
+            color: #ffffff;
+            transform: translateX(2px);
+        }
+
+        /* Minimized Side Dock Pill (Jab user close kare) */
+        .cx-ad-pill {
+            position: fixed;
+            left: 0;
+            bottom: 28px;
+            z-index: 1044;
+            border: none;
+            background: linear-gradient(135deg, #111115, #2b1518);
+            color: #ffffff;
+            padding: 10px 14px 10px 12px;
+            border-radius: 0 50px 50px 0;
+            border: 1px solid rgba(232, 40, 26, 0.45);
+            border-left: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transform: translateX(-110%);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, padding-left 0.2s ease;
+        }
+
+        .cx-ad-pill.is-visible {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .cx-ad-pill:hover {
+            padding-left: 18px;
+            background: #e8281a;
+        }
+
+        @@keyframes cxAdGradient {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 250% 50%; }
+        }
+
+        @@keyframes cxAdShimmer {
+            0%, 60% { left: -100%; }
+            100% { left: 160%; }
+        }
+
+        @@keyframes cxAdPulse {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        @@keyframes cxAdWiggle {
+            0%, 84%, 100% { transform: rotate(0deg); }
+            88% { transform: rotate(-10deg); }
+            92% { transform: rotate(10deg); }
+            96% { transform: rotate(-6deg); }
+        }
+
+        /* Mobile par floating cart button ke upar cleanly shift karein */
+        @@media (max-width: 991.98px) {
+            .cx-ad-widget {
+                left: 14px;
+                right: 14px;
+                bottom: 84px;
+                width: auto;
+                max-width: none;
+            }
+
+            .cx-ad-pill {
+                bottom: 88px;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -85,9 +346,9 @@
                        aria-current="@(isMenu ? "page" : null)">Menu</a>
                 </li>
                 <li>
-                  <a asp-controller="Home" asp-action="Index" asp-fragment="offers"
-                  class="nav-offers-link">Offers</a>
-               </li>
+                    <a asp-controller="Home" asp-action="Index" asp-fragment="offers"
+                       class="nav-offers-link">Offers</a>
+                </li>
                 @if (isAuthenticated)
                 {
                     <li>
@@ -100,7 +361,7 @@
 
             <!-- Right Actions -->
             <div class="ios-actions">
-                <!-- Live Cart Shortcut (Visible on Desktop & Mobile) -->
+                <!-- Live Cart Shortcut -->
                 <a asp-controller="Home" asp-action="Cart"
                    class="ios-cart-nav @(isCart ? "active" : "")"
                    title="View Cart"
@@ -339,6 +600,46 @@
         </div>
     </footer>
 
+    <!-- FLOATING ANIMATED ANNOUNCEMENT AD WIDGET -->
+    @if (showAnnouncement)
+    {
+        <aside class="cx-ad-widget" id="cxAnnouncementWidget" role="region" aria-label="Campus Announcement">
+            <div class="cx-ad-shimmer"></div>
+            <div class="cx-ad-inner">
+                <div class="cx-ad-top">
+                    <span class="cx-ad-badge">
+                        <span class="cx-ad-live-dot"></span>
+                        Campus Notice
+                    </span>
+                    <button type="button" class="cx-ad-close" id="cxAdCloseBtn" title="Minimize Notice" aria-label="Minimize announcement">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="cx-ad-body">
+                    <div class="cx-ad-icon">
+                        <i class="fas fa-bullhorn"></i>
+                    </div>
+                    <div class="cx-ad-text">
+                        @platformSettings!.AnnouncementBanner
+                    </div>
+                </div>
+
+                <div class="cx-ad-footer">
+                    <span class="cx-ad-brand">GNDEC CanteenX </span>
+                    <a asp-controller="Home" asp-action="Menus" class="cx-ad-cta">
+                        Explore Menu <i class="fas fa-arrow-right" style="font-size: 0.68rem;"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <button type="button" class="cx-ad-pill" id="cxAdReopenBtn" aria-label="Show campus notice">
+            <i class="fas fa-bullhorn text-warning"></i>
+            <span>Notice</span>
+        </button>
+    }
+
     <!-- FLOATING UTILITIES -->
     <a asp-controller="Home" asp-action="Cart"
        class="ios-cart-float shadow-lg d-lg-none"
@@ -365,6 +666,46 @@
     <script src="~/lib/boostrap/js/jquery.magnific-popup.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/lib/sweetalert2@11.js" asp-append-version="true"></script>
+
+    @if (showAnnouncement)
+    {
+        <script>
+            (function () {
+                const widget = document.getElementById("cxAnnouncementWidget");
+                const closeBtn = document.getElementById("cxAdCloseBtn");
+                const reopenBtn = document.getElementById("cxAdReopenBtn");
+                if (!widget || !closeBtn || !reopenBtn) return;
+
+                const currentMsg = @Html.Raw(JsonSerializer.Serialize(platformSettings!.AnnouncementBanner));
+                const storageKey = "cx_announcement_dismissed_text";
+                const isDismissed = sessionStorage.getItem(storageKey) === currentMsg;
+
+                function openWidget() {
+                    reopenBtn.classList.remove("is-visible");
+                    widget.classList.add("is-visible");
+                    sessionStorage.removeItem(storageKey);
+                }
+
+                function minimizeWidget() {
+                    widget.classList.remove("is-visible");
+                    setTimeout(() => reopenBtn.classList.add("is-visible"), 220);
+                    sessionStorage.setItem(storageKey, currentMsg);
+                }
+
+                // Page load par smooth slide-in delay ke saath show karein
+                setTimeout(() => {
+                    if (isDismissed) {
+                        reopenBtn.classList.add("is-visible");
+                    } else {
+                        widget.classList.add("is-visible");
+                    }
+                }, 450);
+
+                closeBtn.addEventListener("click", minimizeWidget);
+                reopenBtn.addEventListener("click", openWidget);
+            })();
+        </script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

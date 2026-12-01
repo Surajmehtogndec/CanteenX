@@ -452,6 +452,312 @@ namespace CanteenX.Services
 
 
 
+        public async Task<AdminDashboardViewModel> GetDashboardAsync(
+         string token,
+         int days = 7,
+         CancellationToken cancellationToken = default)
+        {
+            days = days == 30 ? 30 : 7;
+            var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"api/admin/dashboard?days={days}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Accept.ParseAdd("application/json");
+
+                var response = await client.SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("API Error {StatusCode} while fetching admin dashboard.", response.StatusCode);
+                    return new AdminDashboardViewModel { RangeDays = days };
+                }
+
+                var wrapper = await response.Content
+                    .ReadFromJsonAsync<NotificationApiWrapper<AdminDashboardViewModel>>(jsonOptions, cancellationToken);
+
+                return wrapper?.Data ?? new AdminDashboardViewModel { RangeDays = days };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error in GetDashboardAsync.");
+                return new AdminDashboardViewModel { RangeDays = days };
+            }
+        }
+
+        public async Task<(bool Success, string Message)> ToggleCanteenStatusAsync(
+            string token,
+            int canteenId,
+            bool isActive,
+            CancellationToken cancellationToken = default)
+        {
+            var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Patch,
+                    $"api/admin/canteens/{canteenId}/toggle-status?isActive={isActive.ToString().ToLowerInvariant()}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content
+                    .ReadFromJsonAsync<NotificationApiWrapper<object>>(jsonOptions, cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Canteen status updated." : "Failed to update canteen status.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error toggling status for canteen {CanteenId}.", canteenId);
+                return (false, "An error occurred while updating canteen status.");
+            }
+        }
+
+        // ==========================================
+        // PHASE 2: ZERO-DB ADMIN CONTROLS
+        // ==========================================
+        private sealed class CleanupApiResponse
+        {
+            public bool Success { get; set; }
+            public string? Message { get; set; }
+            public int AffectedCount { get; set; }
+        }
+
+        public async Task<(bool Success, string Message)> ForceOverrideOrderStageAsync(
+            string token,
+            int canteenOrderId,
+            string newStage,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/admin/orders/force-stage");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(new { canteenOrderId, newStage });
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Order stage updated." : "Failed to override stage.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error overriding stage for CanteenOrder {CanteenOrderId}.", canteenOrderId);
+                return (false, "An error occurred while updating order stage.");
+            }
+        }
+
+        public async Task<(bool Success, string Message)> ReconcileOrderPaymentAsync(
+            string token,
+            int orderId,
+            string paymentStatus,
+            string? transactionReference = null,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/admin/orders/reconcile-payment");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(new { orderId, paymentStatus, transactionReference });
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Payment reconciled." : "Failed to reconcile payment.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error reconciling payment for Order {OrderId}.", orderId);
+                return (false, "An error occurred while reconciling payment.");
+            }
+        }
+
+        public async Task<(bool Success, string Message)> ForceResetUserPasswordAsync(
+            string token,
+            string userIdentifier,
+            string newPassword,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/admin/users/force-reset-password");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(new { userIdentifier, newPassword });
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Password reset successful." : "Password reset failed.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error resetting password for user {Identifier}.", userIdentifier);
+                return (false, "An error occurred while resetting user password.");
+            }
+        }
+
+        public async Task<(bool Success, string Message, int AffectedCount)> CleanupAbandonedOrdersAsync(
+            string token,
+            int olderThanHours = 2,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    $"api/admin/orders/cleanup-abandoned?olderThanHours={olderThanHours}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<CleanupApiResponse>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? "Cleanup completed.",
+                    body?.AffectedCount ?? 0
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error cleaning up abandoned orders.");
+                return (false, "An error occurred during cleanup.", 0);
+            }
+        }
+
+
+        // ==========================================
+        // PHASE 3: GOVERNANCE (SETTINGS & AUDIT LOGS)
+        // ==========================================
+        public async Task<PlatformSettingsViewModel> GetPlatformSettingsAsync(
+            string token,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Get, "api/admin/settings");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                    return new PlatformSettingsViewModel();
+
+                var wrapper = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<PlatformSettingsViewModel>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return wrapper?.Data ?? new PlatformSettingsViewModel();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching platform settings.");
+                return new PlatformSettingsViewModel();
+            }
+        }
+
+        public async Task<(bool Success, string Message)> UpdatePlatformSettingsAsync(
+            string token,
+            PlatformSettingsViewModel model,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var request = new HttpRequestMessage(HttpMethod.Put, "api/admin/settings");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Content = JsonContent.Create(model);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                var body = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<object>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return (
+                    response.IsSuccessStatusCode,
+                    body?.Message ?? (response.IsSuccessStatusCode ? "Settings saved." : "Failed to save settings.")
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating platform settings.");
+                return (false, "An error occurred while saving settings.");
+            }
+        }
+
+        public async Task<List<AdminAuditLogItem>> GetAuditLogsAsync(
+     string token,
+     string? role = null,
+     string? actionType = null,
+     string? search = null,
+     string? fromDate = null,
+     string? toDate = null,
+     int limit = 200,
+     CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var queryParams = new List<string> { $"limit={limit}" };
+
+                if (!string.IsNullOrWhiteSpace(role) && role != "All")
+                    queryParams.Add($"role={Uri.EscapeDataString(role)}");
+                if (!string.IsNullOrWhiteSpace(actionType) && actionType != "All")
+                    queryParams.Add($"actionType={Uri.EscapeDataString(actionType)}");
+                if (!string.IsNullOrWhiteSpace(search))
+                    queryParams.Add($"search={Uri.EscapeDataString(search)}");
+                if (!string.IsNullOrWhiteSpace(fromDate))
+                    queryParams.Add($"fromDate={Uri.EscapeDataString(fromDate)}");
+                if (!string.IsNullOrWhiteSpace(toDate))
+                    queryParams.Add($"toDate={Uri.EscapeDataString(toDate)}");
+
+                var url = "api/admin/audit-logs?" + string.Join("&", queryParams);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var response = await client.SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                    return new List<AdminAuditLogItem>();
+
+                var wrapper = await response.Content.ReadFromJsonAsync<NotificationApiWrapper<List<AdminAuditLogItem>>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                    cancellationToken);
+
+                return wrapper?.Data ?? new List<AdminAuditLogItem>();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching audit logs.");
+                return new List<AdminAuditLogItem>();
+            }
+        }
+
+
 
     }
 }

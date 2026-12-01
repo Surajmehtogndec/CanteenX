@@ -107,7 +107,7 @@ builder.Services.AddHttpClient("CanteenX.Api", client =>
     client.BaseAddress = new Uri(builder.Configuration["ApiSettings:BaseUrl"]!);
 })
 .AddHttpMessageHandler<AuthInterceptor>();
-
+builder.Services.AddMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromHours(6);
@@ -132,7 +132,7 @@ app.UseSession();
 
 app.UseAuthentication();
 app.UseAuthorization();
-
+app.UseMiddleware<CanteenX.Middleware.PlatformStatusMiddleware>();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}"
