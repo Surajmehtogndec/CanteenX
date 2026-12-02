@@ -94,6 +94,12 @@ namespace CanteenX.Service.Interface
           string? toDate = null,
           int limit = 200,
           CancellationToken cancellationToken = default);
+        Task<GlobalMenuModerationApiData> GetGlobalMenuItemsAsync(string token, int? canteenId = null, string? status = null, string? search = null, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message, bool IsAvailable)> ToggleGlobalMenuItemAsync(string token, int menuItemId, bool isAvailable, string? reason = null, CancellationToken cancellationToken = default);
+        Task<(bool Success, string Message)> DeleteGlobalMenuItemAsync(string token, int menuItemId, string? reason = null, CancellationToken cancellationToken = default);
+
+        Task<CanteenSettlementsViewModel> GetCanteenSettlementsAsync(string token, string? fromDate = null, string? toDate = null, int? canteenId = null, CancellationToken cancellationToken = default);
+        Task<(byte[]? Bytes, string FileName)> DownloadSettlementPdfAsync(string token, string? fromDate = null, string? toDate = null, int? canteenId = null, CancellationToken cancellationToken = default);
 
     }
 }

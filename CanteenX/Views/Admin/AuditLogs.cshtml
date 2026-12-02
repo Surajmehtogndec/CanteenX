@@ -18,29 +18,9 @@
 
 <style>
     .aud-wrap { padding: 4px 2px 48px; }
-    .aud-banner {
-        background: linear-gradient(125deg, #0f172a, #1e293b);
-        color: #fff;
-        border-radius: 20px;
-        padding: 24px 28px;
-        margin-bottom: 22px;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-    }
-    .aud-live-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #22c55e;
-        display: inline-block;
-        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
-    }
-    .aud-panel {
-        background: #fff;
-        border: 1px solid #e9eef5;
-        border-radius: 20px;
-        padding: 22px;
-        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
-    }
+   
+   
+    
     .aud-table th {
         font-size: 0.74rem;
         text-transform: uppercase;
@@ -105,97 +85,9 @@
 </style>
 
 <div class="container-fluid aud-wrap">
-    <div class="aud-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="aud-live-dot"></span>
-                <small class="text-white-50 fw-semibold">LIVE GOVERNANCE • SYSTEM-WIDE ACTIVITY TRAIL</small>
-                <span class="badge bg-white bg-opacity-10 text-white fw-normal" id="auditSyncClock">Live</span>
-            </div>
-            <h3 class="fw-bold mb-1">System Audit Logs</h3>
-            <p class="text-white-50 mb-0 small">
-                Real-time Admin, Canteen Owner, and Student activity with date filtering and instant .txt log export.
-            </p>
-        </div>
+   
 
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="badge bg-primary rounded-pill px-3 py-2" id="auditCountBadge">@Model.Logs.Count Records</span>
-            <button type="button" id="downloadTxtBtn" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold">
-                <i class="bi bi-file-earmark-text-fill text-primary me-1"></i>Download .TXT
-            </button>
-        </div>
-    </div>
 
-    <!-- Multi-Filter Bar -->
-    <div class="aud-panel mb-4">
-        <div class="row g-3 align-items-end">
-            <div class="col-sm-6 col-lg-2">
-                <label class="aud-filter-label" for="auditRoleFilter">User Role</label>
-                <select id="auditRoleFilter" class="form-select form-select-sm rounded-3 fw-semibold">
-                    <option value="All" selected="@(Model.SelectedRole == "All")">All Roles</option>
-                    <option value="Admin" selected="@(Model.SelectedRole == "Admin")">Admin</option>
-                    <option value="CanteenOwner" selected="@(Model.SelectedRole == "CanteenOwner")">Canteen Owner</option>
-                    <option value="Student" selected="@(Model.SelectedRole == "Student")">Student</option>
-                </select>
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <label class="aud-filter-label" for="auditActionFilter">Action Type</label>
-                <select id="auditActionFilter" class="form-select form-select-sm rounded-3 fw-semibold">
-                    <option value="All" selected="@(Model.SelectedActionType == "All")">All Actions</option>
-                    <optgroup label="Auth">
-                        <option value="UserLogin" selected="@(Model.SelectedActionType == "UserLogin")">User Login</option>
-                        <option value="UserRegister" selected="@(Model.SelectedActionType == "UserRegister")">User Register</option>
-                        <option value="UserLogout" selected="@(Model.SelectedActionType == "UserLogout")">User Logout</option>
-                        <option value="PasswordReset" selected="@(Model.SelectedActionType == "PasswordReset")">Password Reset</option>
-                    </optgroup>
-                    <optgroup label="Student">
-                        <option value="OrderPlaced" selected="@(Model.SelectedActionType == "OrderPlaced")">Order Placed</option>
-                        <option value="OrderCancelled" selected="@(Model.SelectedActionType == "OrderCancelled")">Order Cancelled</option>
-                    </optgroup>
-                    <optgroup label="Canteen Owner">
-                        <option value="PickupVerified" selected="@(Model.SelectedActionType == "PickupVerified")">Pickup Verified</option>
-                        <option value="OrderStageUpdate" selected="@(Model.SelectedActionType == "OrderStageUpdate")">Order Stage Update</option>
-                        <option value="MenuUpdate" selected="@(Model.SelectedActionType == "MenuUpdate")">Menu Update</option>
-                    </optgroup>
-                    <optgroup label="Admin">
-                        <option value="UpdateSettings" selected="@(Model.SelectedActionType == "UpdateSettings")">Platform Settings</option>
-                        <option value="ForceOrderStage" selected="@(Model.SelectedActionType == "ForceOrderStage")">Order Stage Override</option>
-                        <option value="ReconcilePayment" selected="@(Model.SelectedActionType == "ReconcilePayment")">Payment Reconcile</option>
-                        <option value="ForcePasswordReset" selected="@(Model.SelectedActionType == "ForcePasswordReset")">Force Password Reset</option>
-                        <option value="ToggleCanteen" selected="@(Model.SelectedActionType == "ToggleCanteen")">Canteen Toggle</option>
-                        <option value="MenuModeration" selected="@(Model.SelectedActionType == "MenuModeration")">Menu Moderation</option>
-                    </optgroup>
-                </select>
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <label class="aud-filter-label" for="auditFromDate">From Date</label>
-                <input type="date" id="auditFromDate" value="@Model.FromDate" class="form-control form-control-sm rounded-3" />
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <label class="aud-filter-label" for="auditToDate">To Date</label>
-                <input type="date" id="auditToDate" value="@Model.ToDate" class="form-control form-control-sm rounded-3" />
-            </div>
-
-            <div class="col-sm-8 col-lg-2">
-                <label class="aud-filter-label" for="auditSearchInput">Search</label>
-                <input type="text" id="auditSearchInput" value="@Model.SearchTerm"
-                       class="form-control form-control-sm rounded-3"
-                       placeholder="User, ID, details..." />
-            </div>
-
-            <div class="col-sm-4 col-lg-2 d-flex gap-2">
-                <button type="button" id="auditRefreshBtn" class="btn btn-sm btn-primary rounded-3 fw-semibold flex-grow-1" title="Refresh Logs Now">
-                    <i class="bi bi-arrow-clockwise" id="auditRefreshIcon"></i>
-                </button>
-                <button type="button" id="auditResetBtn" class="btn btn-sm btn-outline-secondary rounded-3 fw-semibold flex-grow-1" title="Clear Filters">
-                    Reset
-                </button>
-            </div>
-        </div>
-    </div>
 
     <!-- Logs Table + Lightweight JS Pagination -->
     <div class="aud-panel">
@@ -423,7 +315,7 @@
                 paginationControls.innerHTML = navItems.join("");
             }
 
-            async function loadLogs({ isManual = false, isSilentLive = false, resetPage = false } = {}) {
+           async function loadLogs({ isManual = false, isSilentLive = false, resetPage = false } = {}) {
                 if (isSilentLive && document.hidden) return;
                 if (isFetching) return;
 
@@ -436,7 +328,10 @@
                 try {
                     const params = buildFilterParams(true);
                     const res = await fetch(`${logsUrl}?${params.toString()}`, {
-                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest",
+                            "Cache-Control": "no-cache"
+                        },
                         cache: "no-store"
                     });
                     if (!res.ok) return;
@@ -444,8 +339,10 @@
                     const data = await res.json();
                     const logs = data.logs ?? data.Logs ?? [];
 
-                    const currentTopId = logs.length ? (logs[0].auditLogId ?? logs[0].AuditLogId ?? 0) : 0;
-                    const signature = `${logs.length}_${currentTopId}_${params.get("role")}_${params.get("actionType")}_${params.get("fromDate")}_${params.get("toDate")}_${params.get("search")}`;
+                    const topItem = logs.length ? logs[0] : null;
+                    const currentTopId = topItem ? (topItem.auditLogId ?? topItem.AuditLogId ?? 0) : 0;
+                    const currentTopTime = topItem ? (topItem.createdAt ?? topItem.CreatedAt ?? "") : "";
+                    const signature = `${logs.length}_${currentTopId}_${currentTopTime}_${params.get("role")}_${params.get("actionType")}_${params.get("fromDate")}_${params.get("toDate")}_${params.get("search")}`;
 
                     if (!isSilentLive || signature !== lastSignature) {
                         const prevTopId = lastKnownTopId;
@@ -542,7 +439,7 @@
 
             // Initial pagination render + 5-Second Real-Time Live Sync
             renderCurrentPage(0);
-            setInterval(() => loadLogs({ isSilentLive: true }), 5000);
+            setInterval(() => loadLogs({ isSilentLive: true }), 3000);
             document.addEventListener("visibilitychange", function () {
                 if (!document.hidden) loadLogs({ isSilentLive: true });
             });

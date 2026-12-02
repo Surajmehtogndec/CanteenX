@@ -221,13 +221,7 @@
                 <span>Transactions</span>
             </a>
 
-            <a asp-controller="Admin"
-               asp-action="CanteenDirectory"
-               class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CanteenDirectory" ? "active" : "")">
-                <i class="bi bi-eye"></i>
-                <span>Canteen Network</span>
-            </a>
-
+            
             <div class="nav-section-title">
                 GOVERNANCE
             </div>
@@ -240,8 +234,8 @@
             </a>
 
             <a asp-controller="Admin"
-               asp-action="Settlements"
-               class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Settlements" ? "active" : "")">
+               asp-action="CanteenSettlements"
+               class="sidebar-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CanteenSettlements" ? "active" : "")">
                 <i class="bi bi-cash-coin"></i>
                 <span>Canteen Settlements</span>
             </a>
@@ -578,20 +572,58 @@
         </script>
     }
 
-    <script>
-        window.addEventListener('load', function () {
+   <script>
+        (function () {
             const loader = document.getElementById('canteenx-loader');
-            if (loader) {
+            if (!loader) return;
+
+            let skipNextLoader = false;
+            let fallbackTimer = null;
+
+            function hideLoader() {
+                clearTimeout(fallbackTimer);
                 loader.classList.add('hidden');
             }
-        });
 
-        window.addEventListener('beforeunload', function () {
-            const loader = document.getElementById('canteenx-loader');
-            if (loader) {
+            function showLoader() {
+                if (skipNextLoader) {
+                    skipNextLoader = false;
+                    return;
+                }
                 loader.classList.remove('hidden');
+
+                // Auto-hide failsafe: agar file download ho ya navigation cancel ho toh 3.5s mein hide ho jaye
+                clearTimeout(fallbackTimer);
+                fallbackTimer = setTimeout(hideLoader, 3500);
             }
-        });
+
+            // Download links / buttons par click detect karke loader skip karein
+            document.addEventListener('click', function (e) {
+                const trigger = e.target.closest('a, button');
+                if (!trigger) return;
+
+                const href = (trigger.getAttribute('href') || '').toLowerCase();
+                const isDownload =
+                    trigger.hasAttribute('download') ||
+                    trigger.hasAttribute('data-no-loader') ||
+                    trigger.getAttribute('target') === '_blank' ||
+                    href.includes('download') ||
+                    href.includes('export') ||
+                    href.endsWith('.pdf') ||
+                    href.endsWith('.txt') ||
+                    href.endsWith('.csv') ||
+                    href.endsWith('.xlsx');
+
+                if (isDownload) {
+                    skipNextLoader = true;
+                    setTimeout(() => { skipNextLoader = false; }, 1500);
+                }
+            }, true);
+
+            window.addEventListener('load', hideLoader);
+            window.addEventListener('pageshow', hideLoader);
+            window.addEventListener('beforeunload', showLoader);
+        })();
     </script>
 
     <script src="~/lib/boostrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>

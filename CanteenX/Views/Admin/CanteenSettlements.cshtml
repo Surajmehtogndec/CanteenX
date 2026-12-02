@@ -1,0 +1,240 @@
+﻿@model CanteenX.Models.Admin.CanteenSettlementsViewModel
+
+@{
+    ViewData["Title"] = "Canteen Settlements";
+    Layout = "_AdminLayout";
+}
+
+<style>
+    .st-wrap { padding: 4px 2px 48px; }
+   
+    .st-kpi {
+        background: #fff;
+        border: 1px solid #e9eef5;
+        border-radius: 18px;
+        padding: 18px 20px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+    }
+    .st-panel {
+        background: #fff;
+        border: 1px solid #e9eef5;
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.035);
+    }
+    .st-table th {
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 11px 12px;
+    }
+    .st-table td {
+        padding: 12px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.88rem;
+    }
+</style>
+
+<div class="container-fluid st-wrap">
+   
+
+    <!-- Date Range & Canteen Filter -->
+    <div class="st-panel mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">From Date (IST)</label>
+                <input type="date" id="stFromDate" value="@Model.FromDate" class="form-control form-control-sm rounded-3" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">To Date (IST)</label>
+                <input type="date" id="stToDate" value="@Model.ToDate" class="form-control form-control-sm rounded-3" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Canteen Scope</label>
+                <select id="stCanteenFilter" class="form-select form-select-sm rounded-3 fw-semibold">
+                    <option value="">All Registered Canteens</option>
+                    @foreach (var c in Model.Canteens)
+                    {
+                        <option value="@c.CanteenId" selected="@(Model.SelectedCanteenId == c.CanteenId)">@c.CanteenName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" id="stApplyBtn" class="btn btn-sm btn-primary rounded-3 w-100 fw-semibold">
+                    Calculate Payout
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi">
+                <small class="text-muted fw-semibold">PAID ORDERS</small>
+                <h4 class="fw-bold mb-0 mt-1 text-dark" id="kpiPaidOrders">@Model.TotalPaidOrders</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi">
+                <small class="text-muted fw-semibold">GROSS REVENUE</small>
+                <h4 class="fw-bold mb-0 mt-1 text-primary" id="kpiGross">₹@Model.TotalGrossRevenue.ToString("N2")</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi">
+                <small class="text-muted fw-semibold">PLATFORM COMMISSION</small>
+                <h4 class="fw-bold mb-0 mt-1 text-warning" id="kpiCommission">₹@Model.TotalPlatformCommission.ToString("N2")</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi">
+                <small class="text-muted fw-semibold">NET PAYABLE TO CANTEENS</small>
+                <h4 class="fw-bold mb-0 mt-1 text-success" id="kpiNetPayable">₹@Model.TotalNetPayable.ToString("N2")</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Breakdown Table -->
+    <div class="st-panel">
+        <div class="table-responsive">
+            <table class="table st-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Canteen</th>
+                        <th>Owner</th>
+                        <th class="text-end">Paid Orders</th>
+                        <th class="text-end">Gross Sales</th>
+                        <th class="text-end">Commission</th>
+                        <th class="text-end">Net Payout</th>
+                        <th class="text-end">Statement</th>
+                    </tr>
+                </thead>
+                <tbody id="stTableBody">
+                    @foreach (var row in Model.Canteens)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@row.CanteenName</div>
+                                <small class="text-muted">@(row.Location ?? "Campus")</small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">@row.OwnerName</div>
+                                <small class="text-muted">@row.OwnerEmail</small>
+                            </td>
+                            <td class="text-end">@row.PaidOrdersCount <small class="text-muted">(@row.ItemsSoldCount items)</small></td>
+                            <td class="text-end fw-semibold">₹@row.GrossRevenue.ToString("N2")</td>
+                            <td class="text-end text-warning-emphasis">- ₹@row.CommissionAmount.ToString("N2")</td>
+                            <td class="text-end fw-bold text-success">₹@row.NetPayable.ToString("N2")</td>
+                            <td class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold js-canteen-pdf"
+                                        data-canteen-id="@row.CanteenId">
+                                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const settlementsUrl = "@Url.Action("CanteenSettlements", "Admin")";
+            const pdfUrl = "@Url.Action("DownloadSettlementPdf", "Admin")";
+
+            const fromInput = document.getElementById("stFromDate");
+            const toInput = document.getElementById("stToDate");
+            const canteenSelect = document.getElementById("stCanteenFilter");
+            const tbody = document.getElementById("stTableBody");
+
+            function esc(s) {
+                return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            }
+
+            function fmtMoney(v) {
+                return "₹" + Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            async function loadSettlements() {
+                const params = new URLSearchParams({
+                    fromDate: fromInput.value,
+                    toDate: toInput.value,
+                    canteenId: canteenSelect.value
+                });
+
+                const res = await fetch(`${settlementsUrl}?${params.toString()}`, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" }
+                });
+                if (!res.ok) return;
+
+                const data = await res.json();
+                document.getElementById("kpiPaidOrders").textContent = data.totalPaidOrders ?? 0;
+                document.getElementById("kpiGross").textContent = fmtMoney(data.totalGrossRevenue);
+                document.getElementById("kpiCommission").textContent = fmtMoney(data.totalPlatformCommission);
+                document.getElementById("kpiNetPayable").textContent = fmtMoney(data.totalNetPayable);
+
+                const rows = data.canteens ?? data.Canteens ?? [];
+                if (!rows.length) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted">No canteen records found for this period.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(r => {
+                    const cid = r.canteenId ?? r.CanteenId;
+                    return `
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">${esc(r.canteenName ?? r.CanteenName)}</div>
+                                <small class="text-muted">${esc(r.location ?? r.Location ?? "Campus")}</small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark">${esc(r.ownerName ?? r.OwnerName)}</div>
+                                <small class="text-muted">${esc(r.ownerEmail ?? r.OwnerEmail)}</small>
+                            </td>
+                            <td class="text-end">${r.paidOrdersCount ?? 0} <small class="text-muted">(${r.itemsSoldCount ?? 0} items)</small></td>
+                            <td class="text-end fw-semibold">${fmtMoney(r.grossRevenue)}</td>
+                            <td class="text-end text-warning-emphasis">- ${fmtMoney(r.commissionAmount)}</td>
+                            <td class="text-end fw-bold text-success">${fmtMoney(r.netPayable)}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold js-canteen-pdf" data-canteen-id="${cid}">
+                                    <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                                </button>
+                            </td>
+                        </tr>`;
+                }).join("");
+            }
+
+            document.getElementById("stApplyBtn")?.addEventListener("click", loadSettlements);
+
+            document.getElementById("exportPdfBtn")?.addEventListener("click", function () {
+                const params = new URLSearchParams({
+                    fromDate: fromInput.value,
+                    toDate: toInput.value,
+                    canteenId: canteenSelect.value
+                });
+                window.location.href = `${pdfUrl}?${params.toString()}`;
+            });
+
+            tbody?.addEventListener("click", function (e) {
+                const btn = e.target.closest(".js-canteen-pdf");
+                if (!btn) return;
+
+                const params = new URLSearchParams({
+                    fromDate: fromInput.value,
+                    toDate: toInput.value,
+                    canteenId: btn.dataset.canteenId
+                });
+                window.location.href = `${pdfUrl}?${params.toString()}`;
+            });
+        })();
+    </script>
+}

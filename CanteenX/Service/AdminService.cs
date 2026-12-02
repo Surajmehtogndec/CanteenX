@@ -757,7 +757,139 @@ namespace CanteenX.Services
             }
         }
 
+        public async Task<GlobalMenuModerationApiData> GetGlobalMenuItemsAsync(
+     string token, int? canteenId = null, string? status = null, string? search = null, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var query = new List<string>();
+                if (canteenId.HasValue && canteenId.Value > 0) query.Add($"canteenId={canteenId.Value}");
+                if (!string.IsNullOrWhiteSpace(status) && status != "All") query.Add($"status={Uri.EscapeDataString(status)}");
+                if (!string.IsNullOrWhiteSpace(search)) query.Add($"search={Uri.EscapeDataString(search)}");
 
+                var url = "api/admin/menu-moderation" + (query.Any() ? "?" + string.Join("&", query) : "");
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+                var res = await client.SendAsync(req, cancellationToken);
+                if (!res.IsSuccessStatusCode) return new GlobalMenuModerationApiData();
+
+                var wrapper = await res.Content.ReadFromJsonAsync<NotificationApiWrapper<GlobalMenuModerationApiData>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken);
+
+                return wrapper?.Data ?? new GlobalMenuModerationApiData();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error loading global menu moderation items.");
+                return new GlobalMenuModerationApiData();
+            }
+        }
+
+        public async Task<(bool Success, string Message, bool IsAvailable)> ToggleGlobalMenuItemAsync(
+            string token, int menuItemId, bool isAvailable, string? reason = null, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                using var req = new HttpRequestMessage(HttpMethod.Patch, $"api/admin/menu-moderation/{menuItemId}/status");
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                req.Content = JsonContent.Create(new { isAvailable, reason });
+
+                var res = await client.SendAsync(req, cancellationToken);
+                var body = await res.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                var msg = body.TryGetProperty("message", out var m) ? m.GetString() ?? "Updated." : "Updated.";
+                return (res.IsSuccessStatusCode, msg, isAvailable);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message, isAvailable);
+            }
+        }
+
+        public async Task<(bool Success, string Message)> DeleteGlobalMenuItemAsync(
+            string token, int menuItemId, string? reason = null, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var url = $"api/admin/menu-moderation/{menuItemId}" +
+                          (!string.IsNullOrWhiteSpace(reason) ? $"?reason={Uri.EscapeDataString(reason)}" : "");
+                using var req = new HttpRequestMessage(HttpMethod.Delete, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var res = await client.SendAsync(req, cancellationToken);
+                var body = await res.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                var msg = body.TryGetProperty("message", out var m) ? m.GetString() ?? "Deleted." : "Deleted.";
+                return (res.IsSuccessStatusCode, msg);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
+
+        public async Task<CanteenSettlementsViewModel> GetCanteenSettlementsAsync(
+            string token, string? fromDate = null, string? toDate = null, int? canteenId = null, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var query = new List<string>();
+                if (!string.IsNullOrWhiteSpace(fromDate)) query.Add($"fromDate={Uri.EscapeDataString(fromDate)}");
+                if (!string.IsNullOrWhiteSpace(toDate)) query.Add($"toDate={Uri.EscapeDataString(toDate)}");
+                if (canteenId.HasValue && canteenId.Value > 0) query.Add($"canteenId={canteenId.Value}");
+
+                var url = "api/admin/settlements" + (query.Any() ? "?" + string.Join("&", query) : "");
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var res = await client.SendAsync(req, cancellationToken);
+                if (!res.IsSuccessStatusCode) return new CanteenSettlementsViewModel();
+
+                var wrapper = await res.Content.ReadFromJsonAsync<NotificationApiWrapper<CanteenSettlementsViewModel>>(
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, cancellationToken);
+
+                return wrapper?.Data ?? new CanteenSettlementsViewModel();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error loading canteen settlements.");
+                return new CanteenSettlementsViewModel();
+            }
+        }
+
+        public async Task<(byte[]? Bytes, string FileName)> DownloadSettlementPdfAsync(
+            string token, string? fromDate = null, string? toDate = null, int? canteenId = null, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient(ApiClientName);
+                var query = new List<string>();
+                if (!string.IsNullOrWhiteSpace(fromDate)) query.Add($"fromDate={Uri.EscapeDataString(fromDate)}");
+                if (!string.IsNullOrWhiteSpace(toDate)) query.Add($"toDate={Uri.EscapeDataString(toDate)}");
+                if (canteenId.HasValue && canteenId.Value > 0) query.Add($"canteenId={canteenId.Value}");
+
+                var url = "api/admin/settlements/export-pdf" + (query.Any() ? "?" + string.Join("&", query) : "");
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                var res = await client.SendAsync(req, cancellationToken);
+                if (!res.IsSuccessStatusCode) return (null, "Settlement.pdf");
+
+                var bytes = await res.Content.ReadAsByteArrayAsync(cancellationToken);
+                var fileName = res.Content.Headers.ContentDisposition?.FileNameStar
+                               ?? res.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                               ?? $"CanteenX_Settlement_{DateTime.Now:yyyyMMdd}.pdf";
+
+                return (bytes, fileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error downloading settlement PDF.");
+                return (null, "Settlement.pdf");
+            }
+        }
     }
 }
